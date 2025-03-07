@@ -1,0 +1,166 @@
+:root {
+    --background-gradient: linear-gradient(135deg, #1B1B2F, #162447);
+    --glass-bg: rgba(255, 255, 255, 0.15);
+    --glass-border: rgba(255, 255, 255, 0.4);
+    --text-color: #F9E795;
+    --button-gradient: linear-gradient(45deg, #F96167, #FF6363);
+    --button-hover: linear-gradient(45deg, #FFC75F, #FF8474);
+    --input-bg: rgba(255, 255, 255, 0.25);
+    --border-radius: 14px;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Poppins', sans-serif;
+}
+
+body {
+    width: 100%;
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: var(--background-gradient);
+    backdrop-filter: blur(10px);
+}
+
+.box {
+    background: var(--glass-bg);
+    padding: 35px;
+    width: 420px;
+    border-radius: var(--border-radius);
+    border: 1px solid var(--glass-border);
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+    backdrop-filter: blur(20px);
+}
+
+.qr-header h1 {
+    font-size: 28px;
+    text-align: center;
+    color: var(--text-color);
+    margin-bottom: 20px;
+    text-transform: uppercase;
+    font-weight: 700;
+}
+
+#qr-text{
+    color: aliceblue;
+}
+.size-selector {
+    display: flex;
+    align-items: center; /* Aligns label and select vertically */
+    gap: 12px; /* Adds space between label and select */
+}
+
+.size-selector label {
+    font-size: 18px;
+    font-weight: bold;
+    color: var(--secondary-color);
+    white-space: nowrap; /* Prevents label from wrapping */
+}
+
+.size-selector select {
+    width: 200px;
+    padding: 10px;
+    font-size: 16px;
+    border-radius: var(--border-radius);
+    border: 2px solid var(--text-color);
+    background: rgba(255, 255, 255, 0.2);
+    color: white;
+    transition: all 0.3s ease-in-out;
+}
+
+/* Hover & Focus Effect */
+.size-selector select:hover,
+.size-selector select:focus {
+    border-color: #FFC75F;
+    box-shadow: 0px 0px 8px rgba(249, 249, 248, 0.8);
+    background: rgba(255, 255, 255, 0.3);
+}
+
+.qr-header input, .qr-header select {
+    width: 100%;
+    padding: 14px;
+    margin-block: 12px;
+    border-radius: var(--border-radius);
+    font-size: 18px;
+    outline: none;
+    border: 2px solid var(--text-color); /* Bright yellow border */
+    background: rgba(255, 255, 255, 0.2); /* Slightly opaque background */
+    color: rgb(4, 4, 4);
+    font-weight: bold;
+    transition: all 0.3s ease-in-out;
+}
+
+
+/* Add glow effect on focus */
+.qr-header input:focus, .qr-header select:focus {
+    border-color: #FFC75F; /* Warm golden yellow */
+    box-shadow: 0px 0px 10px rgba(215, 178, 110, 0.8);
+    background: rgba(255, 255, 255, 0.3); /* Increase opacity slightly */
+}
+
+
+.qr-header label {
+    color: var(--text-color);
+    font-size: 18px;
+}
+
+.qr-header div {
+    display: flex;
+    justify-content: space-between;
+}
+
+.qr-footer {
+    display: flex;
+    justify-content: center;
+}
+
+.qr-footer a {
+    background: var(--button-gradient);
+    text-decoration: none;
+    font-size: 18px;
+    padding: 16px 38px;
+    margin-inline: 5px;
+    color: white;
+    font-weight: bold;
+    border-radius: var(--border-radius);
+    transition: all 0.3s ease-in-out;
+    box-shadow: 0 5px 20px rgba(255, 99, 99, 0.4);
+}
+
+.qr-footer a:hover {
+    background: var(--button-hover);
+    transform: scale(1.08);
+    box-shadow: 0 5px 25px rgba(255, 199, 95, 0.6);
+}
+
+.qr-body {
+    display: grid;
+    place-items: center;
+    padding: 20px;
+}
+
+.qr-body img {
+    max-width: 100%;
+    max-height: 100%;
+    margin-block: 10px;
+    padding: 20px;
+    border: 0.5px solid var(--glass-border);
+    border-radius: var(--border-radius);
+}
+
+/* Responsive Design */
+@media screen and (max-width: 520px) {
+    .box {
+        width: 90%;
+        padding: 25px;
+    }
+
+    .qr-footer a {
+        padding: 12px;
+        font-size: 16px;
+    }
+}
