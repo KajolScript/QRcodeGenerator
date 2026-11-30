@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin | QR Tracker</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="app.css">
+</head>
+<body class="app">
+    <main class="wrap">
+        <header class="top">
+            <h1>Admin</h1>
+            <nav><a href="dashboard.html">My dashboard</a></nav>
+        </header>
+        <p class="message" id="message" role="status"></p>
+        <section class="panel">
+            <h2>QR codes (reported first)</h2>
+            <div class="table-scroll">
+                <table>
+                    <thead><tr><th>Code</th><th>Owner</th><th>Destination</th><th>Reports</th><th>Latest report</th><th>Action</th></tr></thead>
+                    <tbody id="links"></tbody>
+                </table>
+            </div>
+        </section>
+        <section class="panel">
+            <h2>Users</h2>
+            <div class="table-scroll">
+                <table>
+                    <thead><tr><th>Name</th><th>Email</th><th>Codes</th><th>Action</th></tr></thead>
+                    <tbody id="users"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+    <script src="admin.js"></script>
+</body>
+</html>

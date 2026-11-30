@@ -22,8 +22,16 @@ export function privacyConfig(env) {
     return { contact, days, notice, version };
 }
 
+// Each account is responsible for its own leads, so each has its own contact and period.
+export const ownerPrivacy = (owner) =>
+    privacyConfig({ PRIVACY_CONTACT: owner.privacy_contact, RETENTION_DAYS: owner.retention_days });
+
 // Runs when the app is used (a new lead or a dashboard visit), not on a timer.
-export async function deleteExpiredLeads(db, privacy) {
+export async function deleteExpiredLeads(db, userId, privacy) {
     if (!privacy) return;
-    await db.query('DELETE FROM leads WHERE consented_at < now() - make_interval(days => $1::int)', [privacy.days]);
+    await db.query(
+        `DELETE FROM leads WHERE consented_at < now() - make_interval(days => $2::int)
+         AND link_id IN (SELECT id FROM links WHERE user_id = $1)`,
+        [userId, privacy.days],
+    );
 }

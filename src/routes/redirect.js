@@ -1,8 +1,8 @@
 import { bodyLimit } from 'hono/body-limit';
-import { leadPage, messagePage, unavailablePage } from '../lib/pages.js';
-import { CONSENT_LABEL, deleteExpiredLeads, privacyConfig } from '../lib/privacy.js';
+import { leadPage, messagePage, unavailablePage, warningPage } from '../lib/pages.js';
+import { CONSENT_LABEL, deleteExpiredLeads, ownerPrivacy } from '../lib/privacy.js';
 import { hit } from '../lib/rate-limit.js';
-import { hmac, safeEqual } from '../lib/session.js';
+import { hmac, isAdminEmail, safeEqual } from '../lib/session.js';
 import { parseLead, SLUG } from '../lib/validate.js';
 import { clientIp, describeDevice, isBot, location } from '../lib/visitor.js';
 
@@ -10,6 +10,8 @@ const FORM_LIFETIME_SECONDS = 30 * 60;
 // Generous, because many people at one event may share a network address.
 const MAX_SUBMISSIONS = 30;
 const WINDOW_SECONDS = 15 * 60;
+// Visitors see where a link goes before leaving, while its owner's account is this new.
+const NEW_ACCOUNT_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function registerRedirect(app, { db, env, waitUntil }) {
     app.use('/r/*', async (c, next) => {
@@ -25,11 +27,20 @@ export function registerRedirect(app, { db, env, waitUntil }) {
         const slug = c.req.param('slug').toLowerCase();
         if (!SLUG.test(slug)) return null;
         const [link] = await db.query(
-            'SELECT id, slug, destination_url, form_mode FROM links WHERE slug = $1 AND is_active',
+            `SELECT links.id, links.slug, links.destination_url, links.form_mode, links.user_id,
+                    users.email AS owner_email, users.created_at AS owner_created_at,
+                    users.privacy_contact, users.retention_days
+             FROM links LEFT JOIN users ON users.id = links.user_id
+             WHERE links.slug = $1 AND links.is_active AND NOT links.disabled_by_admin
+               AND NOT COALESCE(users.is_disabled, FALSE)`,
             [slug],
         );
         return link ?? null;
     }
+
+    const isNewAccount = (link) => Boolean(link.owner_email)
+        && !isAdminEmail(env, link.owner_email)
+        && Date.now() - new Date(link.owner_created_at).getTime() < NEW_ACCOUNT_MS;
 
     // Ties a form to one scan, one link and the notice that was shown, for a limited time.
     const sign = (linkId, scanId, expires, version) =>
@@ -75,10 +86,12 @@ export function registerRedirect(app, { db, env, waitUntil }) {
         const ua = c.req.header('user-agent') ?? '';
         // Hono answers HEAD with the GET handler. Neither HEAD nor bots count as scans.
         const counts = c.req.raw.method === 'GET' && !isBot(ua);
-        const privacy = link.form_mode === 'off' ? null : privacyConfig(env);
+        const privacy = link.form_mode === 'off' ? null : ownerPrivacy(link);
+        const warn = isNewAccount(link);
 
         if (!privacy) {
             if (counts) waitUntil(saveScan(c, link.id, ua).catch(logFailure));
+            if (warn) return c.html(warningPage({ slug: link.slug, url: link.destination_url }));
             return c.redirect(link.destination_url, 302);
         }
 
@@ -90,7 +103,10 @@ export function registerRedirect(app, { db, env, waitUntil }) {
         const scanId = await saveScan(c, link.id, ua).catch(logFailure);
         // If saving failed, the visitor is not held up.
         if (!scanId) return c.redirect(link.destination_url, 302);
-        return c.html(leadPage({ slug: link.slug, token: createToken(link.id, scanId, privacy), privacy, skipUrl }));
+        return c.html(leadPage({
+            slug: link.slug, token: createToken(link.id, scanId, privacy), privacy, skipUrl,
+            host: warn ? new URL(link.destination_url).host : null,
+        }));
     });
 
     const limitBody = bodyLimit({
@@ -101,7 +117,7 @@ export function registerRedirect(app, { db, env, waitUntil }) {
     app.post('/r/:slug/lead', limitBody, async (c) => {
         const link = await findLink(c);
         if (!link) return c.html(unavailablePage, 404);
-        const privacy = link.form_mode === 'off' ? null : privacyConfig(env);
+        const privacy = link.form_mode === 'off' ? null : ownerPrivacy(link);
         // The form was switched off after this page was opened. Nothing is saved.
         if (!privacy) return c.redirect(link.destination_url, 303);
 
@@ -127,7 +143,7 @@ export function registerRedirect(app, { db, env, waitUntil }) {
             );
         }
 
-        await deleteExpiredLeads(db, privacy);
+        await deleteExpiredLeads(db, link.user_id, privacy);
         // One lead per scan, so sending the same form twice saves it once.
         await db.query(
             `INSERT INTO leads (link_id, scan_id, name, phone, email, consent_version, consent_notice)

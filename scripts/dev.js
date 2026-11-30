@@ -29,7 +29,7 @@ server.route('/', createApp({ db, env: process.env }));
 const port = Number(process.env.PORT) || 3000;
 serve({ fetch: server.fetch, port, hostname: '127.0.0.1' }, () => {
     console.log(`Open http://localhost:${port}`);
-    if (!process.env.ADMIN_PASSWORD || !process.env.SESSION_SECRET) {
-        console.warn('Login is disabled: copy .env.example to .env and restart.');
+    if (!process.env.SESSION_SECRET) {
+        console.warn('Login is disabled: set SESSION_SECRET and restart.');
     }
 });

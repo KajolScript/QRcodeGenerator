@@ -1,21 +1,22 @@
 import { randomInt } from 'node:crypto';
-import { deleteExpiredLeads, privacyConfig } from '../lib/privacy.js';
+import { deleteExpiredLeads, ownerPrivacy, privacyConfig } from '../lib/privacy.js';
+import { hit } from '../lib/rate-limit.js';
 import { FORM_MODES, parseDestination, parseId, parseTimeZone, parseTitle } from '../lib/validate.js';
 
 // No 0/o or 1/l/i, so a slug can be typed from a printout.
 const ALPHABET = '23456789abcdefghjkmnpqrstuvwxyz';
 const newSlug = () => Array.from({ length: 7 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
 
-const COLUMNS = 'id, slug, title, destination_url, form_mode, is_active, created_at, updated_at';
+const COLUMNS = 'id, slug, title, destination_url, form_mode, is_active, disabled_by_admin, created_at, updated_at';
 const BAD_TITLE = 'Enter a name of up to 100 characters';
 const BAD_URL = 'Enter a full web address starting with http:// or https://';
 const BAD_MODE = 'Choose off, optional or required for the visitor form';
-const NO_PRIVACY = 'Set PRIVACY_CONTACT and RETENTION_DAYS before turning on the visitor form';
+const NO_PRIVACY = 'Add your privacy contact and retention days before turning on the visitor form';
 
 // Returns an error message, or null when the chosen form mode is allowed.
-const formModeError = (mode, env) => {
+const formModeError = (mode, user) => {
     if (!FORM_MODES.includes(mode)) return BAD_MODE;
-    return mode !== 'off' && !privacyConfig(env) ? NO_PRIVACY : null;
+    return mode !== 'off' && !ownerPrivacy(user) ? NO_PRIVACY : null;
 };
 
 // BIGINT and COUNT arrive as strings from some drivers.
@@ -27,18 +28,45 @@ const toLink = (row) => ({
 });
 
 export function registerLinks(app, { db, env }) {
-    app.get('/api/settings', (c) => {
-        const privacy = privacyConfig(env);
-        return c.json({ lead_form_available: Boolean(privacy), retention_days: privacy?.days ?? null });
+    const maxLinks = Number(env.MAX_LINKS_PER_USER) || 50;
+    const settingsFor = (user) => {
+        const privacy = ownerPrivacy(user);
+        return {
+            name: user.name,
+            email: user.email,
+            is_admin: user.isAdmin,
+            privacy_contact: user.privacy_contact ?? '',
+            lead_form_available: Boolean(privacy),
+            retention_days: privacy?.days ?? null,
+        };
+    };
+
+    app.get('/api/settings', (c) => c.json(settingsFor(c.get('user'))));
+
+    app.patch('/api/settings', async (c) => {
+        const user = c.get('user');
+        const body = (await c.req.json().catch(() => null)) ?? {};
+        const privacy = privacyConfig({
+            PRIVACY_CONTACT: String(body.privacy_contact ?? ''),
+            RETENTION_DAYS: body.retention_days,
+        });
+        if (!privacy) {
+            return c.json({ error: 'Enter a contact (up to 200 characters) and 1 to 3650 days.' }, 400);
+        }
+        await db.query('UPDATE users SET privacy_contact = $2, retention_days = $3 WHERE id = $1',
+            [user.id, privacy.contact, privacy.days]);
+        return c.json(settingsFor({ ...user, privacy_contact: privacy.contact, retention_days: privacy.days }));
     });
 
     app.get('/api/links', async (c) => {
-        await deleteExpiredLeads(db, privacyConfig(env));
+        const user = c.get('user');
+        await deleteExpiredLeads(db, user.id, ownerPrivacy(user));
         const rows = await db.query(
             `SELECT ${COLUMNS},
                     (SELECT COUNT(*) FROM scans WHERE scans.link_id = links.id) AS scan_count,
                     (SELECT COUNT(*) FROM leads WHERE leads.link_id = links.id) AS lead_count
-             FROM links ORDER BY created_at DESC, id DESC`,
+             FROM links WHERE user_id = $1 ORDER BY created_at DESC, id DESC`,
+            [user.id],
         );
         return c.json({ links: rows.map(toLink) });
     });
@@ -50,14 +78,24 @@ export function registerLinks(app, { db, env }) {
         const destination = parseDestination(body.destination_url);
         if (!destination) return c.json({ error: BAD_URL }, 400);
         const formMode = body.form_mode ?? 'off';
-        const modeError = formModeError(formMode, env);
+        const user = c.get('user');
+        const modeError = formModeError(formMode, user);
         if (modeError) return c.json({ error: modeError }, 400);
+        if (!user.isAdmin) {
+            const [{ total }] = await db.query('SELECT COUNT(*) AS total FROM links WHERE user_id = $1', [user.id]);
+            if (Number(total) >= maxLinks) {
+                return c.json({ error: `You can have up to ${maxLinks} codes. Delete one to make another.` }, 403);
+            }
+            if ((await hit(db, `create:${user.id}`, 15 * 60)) > 20) {
+                return c.json({ error: 'Too many new codes. Try again in 15 minutes.' }, 429);
+            }
+        }
 
         for (let attempt = 0; attempt < 5; attempt++) {
             const [row] = await db.query(
-                `INSERT INTO links (slug, title, destination_url, form_mode) VALUES ($1, $2, $3, $4)
+                `INSERT INTO links (slug, title, destination_url, form_mode, user_id) VALUES ($1, $2, $3, $4, $5)
                  ON CONFLICT (slug) DO NOTHING RETURNING ${COLUMNS}`,
-                [newSlug(), title, destination, formMode],
+                [newSlug(), title, destination, formMode, user.id],
             );
             if (row) return c.json({ link: { ...toLink(row), scan_count: 0, lead_count: 0 } }, 201);
         }
@@ -83,7 +121,7 @@ export function registerLinks(app, { db, env }) {
             return c.json({ error: 'is_active must be true or false' }, 400);
         }
         if (body.form_mode !== undefined) {
-            const modeError = formModeError(body.form_mode, env);
+            const modeError = formModeError(body.form_mode, c.get('user'));
             if (modeError) return c.json({ error: modeError }, 400);
         }
 
@@ -94,21 +132,25 @@ export function registerLinks(app, { db, env }) {
                  is_active = COALESCE($4::boolean, is_active),
                  form_mode = COALESCE($5, form_mode),
                  updated_at = now()
-             WHERE id = $1 RETURNING ${COLUMNS}`,
-            [id, title, destination, body.is_active ?? null, body.form_mode ?? null],
+             WHERE id = $1 AND user_id = $6 RETURNING ${COLUMNS}`,
+            [id, title, destination, body.is_active ?? null, body.form_mode ?? null, c.get('user').id],
         );
         return row ? c.json({ link: toLink(row) }) : c.json({ error: 'Link not found' }, 404);
     });
 
     app.delete('/api/links/:id', async (c) => {
         const id = parseId(c.req.param('id'));
-        const rows = id ? await db.query('DELETE FROM links WHERE id = $1 RETURNING id', [id]) : [];
+        const rows = id
+            ? await db.query('DELETE FROM links WHERE id = $1 AND user_id = $2 RETURNING id', [id, c.get('user').id])
+            : [];
         return rows.length ? c.json({ ok: true }) : c.json({ error: 'Link not found' }, 404);
     });
 
     app.get('/api/links/:id/stats', async (c) => {
         const id = parseId(c.req.param('id'));
-        const [link] = id ? await db.query(`SELECT ${COLUMNS} FROM links WHERE id = $1`, [id]) : [];
+        const [link] = id
+            ? await db.query(`SELECT ${COLUMNS} FROM links WHERE id = $1 AND user_id = $2`, [id, c.get('user').id])
+            : [];
         if (!link) return c.json({ error: 'Link not found' }, 404);
 
         // Days are grouped in the viewer's time zone.

@@ -11,7 +11,6 @@
     "migrate": "node --env-file-if-exists=.env scripts/migrate.js",
     "test": "node --test",
     "build": "node scripts/build.js",
-    "vercel:env": "node scripts/set-vercel-env.js",
     "dev:local": "node --env-file=.env.example scripts/dev.js"
   },
   "dependencies": {

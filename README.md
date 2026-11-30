@@ -18,13 +18,45 @@ QR codes made locally do not work on phones, so do not print them.
 If your `.env` points at the live database, use `npm run dev:local` instead. It reads only
 `.env.example`, so it always uses the local database and test settings.
 
+## Accounts
+
+Each person has their own account, codes, scans and leads. People sign in with Google or
+with email and password. This replaces the old single `ADMIN_PASSWORD`, which is no longer
+used. Each user enters their own lead-form privacy contact and retention period on the
+dashboard (this replaces `PRIVACY_CONTACT` and `RETENTION_DAYS`).
+
+With `npm run dev:local`, emails are printed in the terminal. Sign up as the `ADMIN_EMAIL`
+in `.env.example` to be the admin.
+
+Safety controls: a limit on codes per user and on how fast they are made, a warning page
+for codes from accounts less than 7 days old, a report page, and an admin page to disable
+codes or accounts. These reduce abuse but cannot prevent it.
+
+### Going live with accounts
+
+Settings for Vercel (Production). Enter secret values yourself.
+
+- `SESSION_SECRET`, `DATABASE_URL`: as before
+- `APP_URL`: the site address, for example `https://your-site.example`
+- `ADMIN_EMAIL`: your own email
+- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`: from an OAuth web client in Google Cloud.
+  Register `APP_URL` + `/api/auth/google/callback` as its redirect URI.
+- `BREVO_API_KEY`, `MAIL_FROM`: for email sign-up. Check the provider's current sender and
+  domain rules first. This integration has not been tested against the real service.
+- `SIGNUP_ENABLED`: set to `true` only when you are ready for anyone to join
+
+Order: run `npm run migrate`, deploy with `SIGNUP_ENABLED` unset, sign in as the admin
+(your existing codes move to your account), test, then open sign-up. The old password login
+stops working as soon as this version is deployed, so set up Google or email first.
+
+Before opening sign-up, review `public/terms.html` and add your contact. Vercel Hobby is
+for non-commercial use only.
+
 ## Visitor lead form
 
 Each tracked code can show a form (name, phone, email) before the destination: off,
-optional or required. It stays unavailable until these settings exist:
-
-- `PRIVACY_CONTACT`: where people can ask to see, correct or delete their details
-- `RETENTION_DAYS`: how many days lead details are kept
+optional or required. It stays unavailable until the code's owner saves, on the dashboard,
+a privacy contact and the number of days details are kept.
 
 Both appear in the privacy notice that visitors agree to, so use real values. Check the
 notice wording in `src/lib/privacy.js` against what you actually do and the laws that apply

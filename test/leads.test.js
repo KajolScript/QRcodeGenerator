@@ -3,13 +3,9 @@ import { after, before, beforeEach, test } from 'node:test';
 import { createApp } from '../src/create-app.js';
 import { createLocalDb } from '../src/lib/local-db.js';
 import { migrate } from '../src/lib/schema.js';
+import { signedInUser } from './helpers.js';
 
-const env = {
-    ADMIN_PASSWORD: 'test-password-1234',
-    SESSION_SECRET: 's'.repeat(40),
-    PRIVACY_CONTACT: 'privacy@example.test',
-    RETENTION_DAYS: '90',
-};
+const env = { SESSION_SECRET: 's'.repeat(40) };
 const PHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1';
 const GOOD = { name: 'Asha Rao', phone: '+91 98765 43210', email: 'asha@example.test', consent: 'yes' };
 const TARGET = 'https://example.com/secret-offer';
@@ -18,6 +14,7 @@ let db;
 let app;
 let pending;
 let cookie;
+let userId;
 
 before(async () => {
     db = await createLocalDb();
@@ -27,16 +24,12 @@ before(async () => {
 after(() => db.close());
 
 beforeEach(async () => {
+    await db.query('DELETE FROM users');
     await db.query('DELETE FROM links');
     await db.query('DELETE FROM rate_limits');
     pending = [];
     app = createApp({ db, env, waitUntil: (p) => pending.push(p) });
-    const login = await app.request('/api/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: env.ADMIN_PASSWORD }),
-    });
-    cookie = login.headers.get('set-cookie').split(';')[0];
+    ({ cookie, id: userId } = await signedInUser(db, 'owner@example.test', { privacy: true }));
 });
 
 const call = (path, method = 'GET', body, target = app) =>
@@ -178,13 +171,13 @@ test('with the form off, links still redirect directly', async () => {
 });
 
 test('the form cannot be enabled without privacy settings', async () => {
-    const bare = createApp({ db, env: { ...env, PRIVACY_CONTACT: '' }, waitUntil: (p) => pending.push(p) });
-    const body = { title: 'x', destination_url: TARGET, form_mode: 'required' };
-    assert.equal((await call('/api/links', 'POST', body, bare)).status, 400);
     const link = await createLink('required');
+    await db.query('UPDATE users SET privacy_contact = NULL WHERE id = $1', [userId]);
+    const body = { title: 'x', destination_url: TARGET, form_mode: 'required' };
+    assert.equal((await call('/api/links', 'POST', body)).status, 400);
     // If the settings are removed later, visitors go straight through and nothing is collected.
-    assert.equal((await open(link.slug, {}, bare)).response.status, 302);
-    assert.equal((await submit(link.slug, { ...GOOD, token: 'x' }, bare)).status, 303);
+    assert.equal((await open(link.slug)).response.status, 302);
+    assert.equal((await submit(link.slug, { ...GOOD, token: 'x' })).status, 303);
     assert.equal(await count('leads'), 0);
     assert.equal((await call(`/api/links/${link.id}`, 'PATCH', { form_mode: 'sometimes' })).status, 400);
 });
@@ -192,8 +185,8 @@ test('the form cannot be enabled without privacy settings', async () => {
 test('changing the notice invalidates forms that showed the old one', async () => {
     const link = await createLink('required');
     const { token } = await open(link.slug);
-    const changed = createApp({ db, env: { ...env, RETENTION_DAYS: '365' } });
-    assert.equal((await submit(link.slug, { ...GOOD, token }, changed)).status, 400);
+    assert.equal((await call('/api/settings', 'PATCH', { privacy_contact: 'new@example.test', retention_days: 30 })).status, 200);
+    assert.equal((await submit(link.slug, { ...GOOD, token })).status, 400);
 });
 
 test('lead routes need a login', async () => {

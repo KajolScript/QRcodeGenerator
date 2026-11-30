@@ -3,8 +3,9 @@ import { after, before, beforeEach, test } from 'node:test';
 import { createApp } from '../src/create-app.js';
 import { createLocalDb } from '../src/lib/local-db.js';
 import { migrate } from '../src/lib/schema.js';
+import { signedInUser } from './helpers.js';
 
-const env = { ADMIN_PASSWORD: 'test-password-1234', SESSION_SECRET: 's'.repeat(40) };
+const env = { SESSION_SECRET: 's'.repeat(40) };
 const PHONE = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36';
 
 let db;
@@ -20,20 +21,13 @@ before(async () => {
 after(() => db.close());
 
 beforeEach(async () => {
+    await db.query('DELETE FROM users');
     await db.query('DELETE FROM links');
     await db.query('DELETE FROM rate_limits');
     pending = [];
     app = createApp({ db, env, waitUntil: (p) => pending.push(p) });
-    cookie = (await login(env.ADMIN_PASSWORD)).headers.get('set-cookie').split(';')[0];
+    cookie = (await signedInUser(db, 'owner@example.test')).cookie;
 });
-
-function login(password) {
-    return app.request('/api/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password }),
-    });
-}
 
 function call(path, method = 'GET', body) {
     return app.request(path, {
@@ -57,32 +51,16 @@ async function scan(slug, headers = {}, method = 'GET') {
 
 const stats = async (id) => (await call(`/api/links/${id}/stats?tz=Asia/Kolkata`)).json();
 
-test('admin routes reject missing, forged and expired sessions', async () => {
-    for (const value of ['', 'session=9999999999.forged', 'session=1.abc']) {
+test('account routes reject missing and made-up sessions', async () => {
+    for (const value of ['', 'session=made-up']) {
         const response = await app.request('/api/links', { headers: { Cookie: value } });
         assert.equal(response.status, 401);
     }
 });
 
-test('changing the password ends existing sessions', async () => {
-    const changed = createApp({ db, env: { ...env, ADMIN_PASSWORD: 'another-password-99' } });
-    assert.equal((await changed.request('/api/links', { headers: { Cookie: cookie } })).status, 401);
-});
-
-test('login is disabled when settings are missing or weak', async () => {
-    const unset = createApp({ db, env: { ADMIN_PASSWORD: 'short', SESSION_SECRET: env.SESSION_SECRET } });
+test('login is disabled without a strong session secret', async () => {
+    const unset = createApp({ db, env: { SESSION_SECRET: 'short' } });
     assert.equal((await unset.request('/api/links')).status, 503);
-});
-
-test('the session cookie is protected', async () => {
-    const header = (await login(env.ADMIN_PASSWORD)).headers.get('set-cookie');
-    for (const flag of ['HttpOnly', 'Secure', 'SameSite=Strict']) assert.match(header, new RegExp(flag));
-});
-
-test('repeated wrong passwords are rate limited', async () => {
-    await db.query('DELETE FROM rate_limits');
-    for (let i = 0; i < 10; i++) assert.equal((await login('wrong')).status, 401);
-    assert.equal((await login(env.ADMIN_PASSWORD)).status, 429);
 });
 
 test('non-JSON writes are rejected', async () => {

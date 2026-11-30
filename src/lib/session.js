@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 
 const COOKIE = 'session';
@@ -11,33 +11,43 @@ export function safeEqual(a, b) {
     return timingSafeEqual(Buffer.from(hmac('compare', a)), Buffer.from(hmac('compare', b)));
 }
 
-export function authConfig(env) {
-    const password = env.ADMIN_PASSWORD;
-    const secret = env.SESSION_SECRET;
-    if (!password || password.length < 12 || !secret || secret.length < 32) return null;
-    return { password, secret };
+export const newToken = () => randomBytes(32).toString('base64url');
+
+// Only hashes of tokens are stored, so a copy of the database cannot be used to sign in.
+export const hashToken = (token) => createHash('sha256').update(token).digest('hex');
+
+// Lax, not Strict: the browser must send the cookie after returning from Google sign-in.
+const COOKIE_OPTIONS = { httpOnly: true, secure: true, sameSite: 'Lax', path: '/' };
+
+export async function startSession(c, db, userId) {
+    const token = newToken();
+    await db.query('DELETE FROM sessions WHERE expires_at < now()');
+    await db.query(
+        'INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, now() + make_interval(secs => $3::int))',
+        [hashToken(token), userId, LIFETIME_SECONDS],
+    );
+    setCookie(c, COOKIE, token, { ...COOKIE_OPTIONS, maxAge: LIFETIME_SECONDS });
 }
 
-// The password is part of the signature, so changing it ends existing sessions.
-const sign = ({ password, secret }, expires) => hmac(secret, `session:${expires}:${password}`);
-
-export function startSession(c, config) {
-    const expires = Math.floor(Date.now() / 1000) + LIFETIME_SECONDS;
-    setCookie(c, COOKIE, `${expires}.${sign(config, expires)}`, {
-        httpOnly: true,
-        secure: true,
-        sameSite: 'Strict',
-        path: '/',
-        maxAge: LIFETIME_SECONDS,
-    });
-}
-
-export function endSession(c) {
+export async function endSession(c, db) {
+    const token = getCookie(c, COOKIE);
+    if (token) await db.query('DELETE FROM sessions WHERE token_hash = $1', [hashToken(token)]);
     deleteCookie(c, COOKIE, { path: '/', secure: true });
 }
 
-export function hasSession(c, config) {
-    const [expires, signature] = (getCookie(c, COOKIE) ?? '').split('.');
-    if (!expires || !signature || !(Number(expires) * 1000 > Date.now())) return false;
-    return safeEqual(signature, sign(config, expires));
+export async function sessionUser(c, db, env) {
+    const token = getCookie(c, COOKIE);
+    if (!token) return null;
+    const [row] = await db.query(
+        `SELECT users.id, users.email, users.name, users.privacy_contact, users.retention_days
+         FROM sessions JOIN users ON users.id = sessions.user_id
+         WHERE sessions.token_hash = $1 AND sessions.expires_at > now()
+           AND users.email_verified AND NOT users.is_disabled`,
+        [hashToken(token)],
+    );
+    return row ? { ...row, id: Number(row.id), isAdmin: isAdminEmail(env, row.email) } : null;
 }
+
+// The admin is whoever has verified ownership of this address.
+export const isAdminEmail = (env, email) =>
+    Boolean(env.ADMIN_EMAIL) && env.ADMIN_EMAIL.trim().toLowerCase() === email;

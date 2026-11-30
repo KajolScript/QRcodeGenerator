@@ -38,3 +38,8 @@ body.app { display: block; height: auto; min-height: 100vh; padding: 24px 16px; 
 #qr-image { background: #fff; padding: 12px; border-radius: 8px; line-height: 0; }
 .qr-panel .info { flex: 1 1 220px; overflow-wrap: anywhere; }
 .qr-panel .info > * { margin-bottom: 10px; }
+
+.field { margin-top: 14px; }
+.google-button { display: block; margin-top: 14px; padding: 11px; border-radius: 8px; background: #fff; color: #111 !important; text-align: center; text-decoration: none; font-weight: bold; }
+.switches { display: flex; flex-wrap: wrap; gap: 14px; font-size: 14px; }
+.prose p, .prose h2 { margin-top: 12px; }

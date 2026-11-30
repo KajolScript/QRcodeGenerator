@@ -1,5 +1,5 @@
 import { toCsv } from '../lib/csv.js';
-import { deleteExpiredLeads, privacyConfig } from '../lib/privacy.js';
+import { deleteExpiredLeads, ownerPrivacy } from '../lib/privacy.js';
 import { parseId } from '../lib/validate.js';
 
 const SELECT = `
@@ -10,17 +10,19 @@ const SELECT = `
     ORDER BY leads.consented_at DESC, leads.id DESC`;
 
 // All routes here are behind the login check in auth.js.
-export function registerLeads(app, { db, env }) {
+export function registerLeads(app, { db }) {
     async function findLink(c) {
         const id = parseId(c.req.param('id'));
-        const [link] = id ? await db.query('SELECT id, slug FROM links WHERE id = $1', [id]) : [];
+        const [link] = id
+            ? await db.query('SELECT id, slug FROM links WHERE id = $1 AND user_id = $2', [id, c.get('user').id])
+            : [];
         return link ? { id, slug: link.slug } : null;
     }
 
     app.get('/api/links/:id/leads', async (c) => {
         const link = await findLink(c);
         if (!link) return c.json({ error: 'Link not found' }, 404);
-        await deleteExpiredLeads(db, privacyConfig(env));
+        await deleteExpiredLeads(db, c.get('user').id, ownerPrivacy(c.get('user')));
         const [{ total }] = await db.query('SELECT COUNT(*) AS total FROM leads WHERE link_id = $1', [link.id]);
         const rows = await db.query(`${SELECT} LIMIT 500`, [link.id]);
         return c.json({ total: Number(total), leads: rows.map((row) => ({ ...row, id: Number(row.id) })) });
@@ -29,7 +31,7 @@ export function registerLeads(app, { db, env }) {
     app.get('/api/links/:id/leads.csv', async (c) => {
         const link = await findLink(c);
         if (!link) return c.json({ error: 'Link not found' }, 404);
-        await deleteExpiredLeads(db, privacyConfig(env));
+        await deleteExpiredLeads(db, c.get('user').id, ownerPrivacy(c.get('user')));
         const rows = await db.query(SELECT, [link.id]);
         const csv = toCsv(
             ['Name', 'Phone', 'Email', 'Consented at (UTC)', 'Notice version', 'Device', 'System', 'Browser', 'City', 'Country'],
@@ -43,7 +45,13 @@ export function registerLeads(app, { db, env }) {
 
     app.delete('/api/leads/:id', async (c) => {
         const id = parseId(c.req.param('id'));
-        const rows = id ? await db.query('DELETE FROM leads WHERE id = $1 RETURNING id', [id]) : [];
+        const rows = id
+            ? await db.query(
+                `DELETE FROM leads WHERE id = $1
+                 AND link_id IN (SELECT id FROM links WHERE user_id = $2) RETURNING id`,
+                [id, c.get('user').id],
+            )
+            : [];
         return rows.length ? c.json({ ok: true }) : c.json({ error: 'Lead not found' }, 404);
     });
 }

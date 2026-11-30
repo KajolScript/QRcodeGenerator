@@ -3,19 +3,40 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Log in | QR Tracker</title>
+    <title>Sign in | QR Tracker</title>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="app.css">
 </head>
 <body class="app">
     <main class="wrap narrow">
-        <form class="panel" id="login-form">
-            <h1>Log in</h1>
-            <p style="margin: 14px 0 4px"><label for="password">Admin password</label></p>
-            <input type="password" id="password" autocomplete="current-password" required autofocus>
-            <p style="margin-top: 14px"><button type="submit">Log in</button></p>
-            <p class="message" id="message" role="alert"></p>
-        </form>
+        <div class="panel">
+            <h1 id="heading">Sign in</h1>
+            <p id="google" hidden><a class="google-button" href="/api/auth/google">Continue with Google</a></p>
+
+            <form id="auth-form">
+                <p id="name-row" class="field" hidden>
+                    <label for="name">Your name</label>
+                    <input type="text" id="name" autocomplete="name" maxlength="100">
+                </p>
+                <p class="field">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" autocomplete="email" maxlength="254" required>
+                </p>
+                <p id="password-row" class="field">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" autocomplete="current-password" maxlength="200">
+                </p>
+                <p class="field"><button type="submit" id="submit">Sign in</button></p>
+                <p class="message" id="message" role="alert"></p>
+            </form>
+
+            <p class="switches">
+                <a href="#signin" data-mode="signin">Sign in</a>
+                <a href="#signup" data-mode="signup" id="to-signup" hidden>Create an account</a>
+                <a href="#forgot" data-mode="forgot" id="to-forgot" hidden>Forgot password?</a>
+            </p>
+            <p class="hint">By using this service you agree to the <a href="terms.html">terms and privacy notice</a>.</p>
+        </div>
         <p><a href="index.html">Back to the QR generator</a></p>
     </main>
     <script src="login.js"></script>

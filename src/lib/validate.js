@@ -1,5 +1,11 @@
 export const SLUG = /^[a-z0-9]{4,32}$/;
 
+export function parseEmail(value) {
+    if (typeof value !== 'string') return null;
+    const email = value.trim().toLowerCase();
+    return email.length <= 254 && /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(email) ? email : null;
+}
+
 export function parseTitle(value) {
     if (typeof value !== 'string') return null;
     const title = value.trim();

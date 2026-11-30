@@ -32,7 +32,19 @@ export const messagePage = (title, text) => page(title, `<h1>${escapeHtml(title)
 
 export const unavailablePage = messagePage('Link unavailable', 'This QR code is not active.');
 
-export function leadPage({ slug, token, privacy, skipUrl, values = {}, error }) {
+const reportLink = (slug) =>
+    `<p class="hint"><a href="/report.html#${escapeHtml(slug)}">Report this QR code</a></p>`;
+
+export const warningPage = ({ slug, url }) => page('Check this link', `
+<h1>Check this link before you continue</h1>
+<p>This QR code was made by a new account. It leads to:</p>
+<p><strong>${escapeHtml(new URL(url).host)}</strong></p>
+<p style="overflow-wrap:anywhere;font-size:13px">${escapeHtml(url)}</p>
+<p>Only continue if you know and trust this website. Do not enter passwords or payment details if unsure.</p>
+<p class="skip"><a href="${escapeHtml(url)}" rel="noreferrer nofollow">Continue to this website</a></p>
+${reportLink(slug)}`);
+
+export function leadPage({ slug, token, privacy, skipUrl, host, values = {}, error }) {
     const field = (name, label, type, autocomplete, max, extra = '') => `
 <label for="${name}">${label}</label>
 <input type="${type}" id="${name}" name="${name}" autocomplete="${autocomplete}" maxlength="${max}" value="${escapeHtml(values[name])}" ${extra}>`;
@@ -40,6 +52,7 @@ export function leadPage({ slug, token, privacy, skipUrl, values = {}, error }) 
     return page('Before you continue', `
 <h1>Before you continue</h1>
 <p>Share your details with the owner of this QR code.</p>
+${host ? `<p class="hint">This code was made by a new account and leads to <strong>${escapeHtml(host)}</strong>.</p>` : ''}
 ${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ''}
 <form method="post" action="/r/${escapeHtml(slug)}/lead">
 <input type="hidden" name="token" value="${escapeHtml(token)}">
@@ -52,5 +65,6 @@ ${field('email', 'Email', 'email', 'email', 254)}
 <button type="submit">Continue</button>
 </form>
 ${skipUrl ? `<p class="skip"><a href="${escapeHtml(skipUrl)}" rel="noreferrer">Skip and continue</a></p>` : ''}
-<details open><summary>Privacy notice</summary>${privacy.notice.map((p) => `<p>${escapeHtml(p)}</p>`).join('')}</details>`);
+<details open><summary>Privacy notice</summary>${privacy.notice.map((p) => `<p>${escapeHtml(p)}</p>`).join('')}</details>
+${reportLink(slug)}`);
 }

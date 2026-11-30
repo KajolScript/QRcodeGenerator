@@ -4,6 +4,17 @@
 > Covers Phase 1 (tracking) and Phase 2 (leads and analytics).
 > Hosting: **Vercel Hobby** and **Neon free Postgres**, for **personal, non-commercial use only** (see section 8).
 
+## Accounts (built, not yet deployed)
+
+Where this section differs from the single-admin design below, this section applies.
+
+- Tables `users`, `sessions`, `email_tokens` and `reports` (`migrations/0003_accounts.sql`). Links have an owner.
+- Sign-in: Google (OpenID Connect with PKCE) or email and password (scrypt). Email users set a password from a one-time emailed link.
+- Sessions are random tokens in a `HttpOnly`, `Secure`, `SameSite=Lax` cookie. Only their hashes are stored.
+- Every link, scan and lead request checks the owner. Lead-form privacy settings belong to each user.
+- The admin is the verified `ADMIN_EMAIL`. Admins see accounts, destinations and reports in the app, not other users' leads.
+- Open sign-up requires `SIGNUP_ENABLED=true`.
+
 ## 1. Overview
 
 One Vercel project serves the web pages and runs a function for the API and QR redirect links. All data is stored in one Neon Postgres database.

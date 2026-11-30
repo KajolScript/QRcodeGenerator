@@ -73,6 +73,10 @@ async function loadLinks() {
         const badge = document.createElement('span');
         badge.className = link.is_active ? 'badge' : 'badge paused';
         badge.textContent = link.is_active ? 'Active' : 'Paused';
+        if (link.disabled_by_admin) {
+            badge.className = 'badge paused';
+            badge.textContent = 'Disabled by admin';
+        }
         cell(row, badge);
 
         const actions = document.createElement('div');
@@ -280,7 +284,7 @@ $('download-qr').addEventListener('click', () => {
 
 $('logout').addEventListener('click', async () => {
     try {
-        await api('/api/logout', { method: 'POST' });
+        await api('/api/auth/logout', { method: 'POST' });
         window.location.href = 'login.html';
     } catch (error) {
         showMessage(error.message);
@@ -288,12 +292,33 @@ $('logout').addEventListener('click', async () => {
 });
 
 $('local-warning').hidden = !['localhost', '127.0.0.1'].includes(window.location.hostname);
-async function start() {
-    settings = await api('/api/settings');
+function applySettings(next) {
+    settings = next;
+    $('who').textContent = settings.name;
+    $('admin-link').hidden = !settings.is_admin;
+    $('privacy-contact').value = settings.privacy_contact;
+    $('retention-days').value = settings.retention_days ?? '';
     $('form-unavailable').hidden = settings.lead_form_available;
     for (const option of $('form-mode').options) {
         option.disabled = option.value !== 'off' && !settings.lead_form_available;
     }
+}
+
+$('privacy-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+        applySettings(await api('/api/settings', {
+            method: 'PATCH',
+            body: { privacy_contact: $('privacy-contact').value, retention_days: Number($('retention-days').value) },
+        }));
+        $('privacy-message').textContent = 'Saved.';
+    } catch (error) {
+        $('privacy-message').textContent = error.message;
+    }
+});
+
+async function start() {
+    applySettings(await api('/api/settings'));
     await loadLinks();
 }
 

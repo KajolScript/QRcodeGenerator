@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Report a QR code | QR Tracker</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="app.css">
+</head>
+<body class="app">
+    <main class="wrap narrow">
+        <form class="panel" id="report-form">
+            <h1>Report a QR code</h1>
+            <p class="field">
+                <label for="code">Code (the letters and numbers after /r/)</label>
+                <input type="text" id="code" maxlength="32" required>
+            </p>
+            <p class="field">
+                <label for="reason">What is wrong with it?</label>
+                <input type="text" id="reason" minlength="5" maxlength="500" required>
+            </p>
+            <p class="field"><button type="submit">Send report</button></p>
+            <p class="message" id="message" role="status"></p>
+        </form>
+    </main>
+    <script src="report.js"></script>
+</body>
+</html>
