@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard | QR Tracker</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="app.css">
+</head>
+<body class="app">
+    <main class="wrap">
+        <header class="top">
+            <h1>Tracked QR codes</h1>
+            <nav>
+                <span id="who"></span>
+                <a href="admin.html" id="admin-link" hidden>Admin</a>
+                <a href="index.html">Simple generator</a>
+                <button type="button" class="secondary" id="logout">Log out</button>
+            </nav>
+        </header>
+
+        <p class="panel warning" id="local-warning" hidden>
+            You are running this on your own computer. QR codes made here will not work on phones
+            or anywhere else. Do not print them. Deploy the app first.
+        </p>
+
+        <form class="panel" id="link-form">
+            <h2 id="form-title">Create a tracked QR code</h2>
+            <div class="row">
+                <div class="grow">
+                    <label for="title">Name</label>
+                    <input type="text" id="title" maxlength="100" required>
+                </div>
+                <div class="grow">
+                    <label for="destination">Destination web address</label>
+                    <input type="url" id="destination" maxlength="2048" placeholder="https://example.com" required>
+                </div>
+                <div>
+                    <label for="form-mode">Visitor details form</label>
+                    <select id="form-mode">
+                        <option value="off">Off</option>
+                        <option value="optional">Optional (can skip)</option>
+                        <option value="required">Required</option>
+                    </select>
+                </div>
+                <button type="submit" id="save">Create</button>
+                <button type="button" class="secondary" id="cancel-edit" hidden>Cancel</button>
+            </div>
+            <p class="hint" id="form-unavailable" hidden>
+                To use the visitor form, first save your privacy settings below.
+            </p>
+            <p class="message" id="message" role="status"></p>
+        </form>
+
+        <form class="panel" id="privacy-form">
+            <h2>Visitor form privacy settings</h2>
+            <p class="hint">Only needed for the visitor form. Visitors see this contact in your privacy notice.</p>
+            <div class="row">
+                <div class="grow">
+                    <label for="privacy-contact">Contact for privacy requests</label>
+                    <input type="text" id="privacy-contact" maxlength="200" required>
+                </div>
+                <div>
+                    <label for="retention-days">Keep details for (days)</label>
+                    <input type="number" id="retention-days" min="1" max="3650" required>
+                </div>
+                <button type="submit">Save settings</button>
+            </div>
+            <p class="message" id="privacy-message" role="status"></p>
+        </form>
+
+        <section class="panel">
+            <h2>Your codes</h2>
+            <p id="empty" hidden>No codes yet. Create your first one above.</p>
+            <div class="table-scroll" id="table-box" hidden>
+                <table>
+                    <thead><tr><th>Name</th><th>Destination</th><th>Scans</th><th>Leads</th><th>Form</th><th>Status</th><th>Actions</th></tr></thead>
+                    <tbody id="links"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="panel" id="details" hidden>
+            <div class="top">
+                <h2 id="details-title"></h2>
+                <button type="button" class="secondary" id="close-details">Close</button>
+            </div>
+            <p class="short-link">Tracking link: <a id="short-url" target="_blank" rel="noopener"></a></p>
+            <div class="designer">
+                <div class="preview">
+                    <div id="qr-image"></div>
+                    <div class="actions">
+                        <button type="button" id="download-qr">Download PNG</button>
+                        <button type="button" class="secondary" id="download-svg">Download SVG</button>
+                    </div>
+                </div>
+                <div class="controls">
+                    <h2>Design your QR code</h2>
+                    <div id="presets" class="chips" aria-label="Ready-made styles"></div>
+                    <div class="control-grid">
+                        <label>Dots colour <input type="color" id="design-color"></label>
+                        <label>Corners colour <input type="color" id="design-eye"></label>
+                        <label>Background <input type="color" id="design-background"></label>
+                        <label>Dot style
+                            <select id="design-dots">
+                                <option value="square">Square</option>
+                                <option value="rounded">Rounded</option>
+                                <option value="extra-rounded">Extra rounded</option>
+                                <option value="dots">Dots</option>
+                                <option value="classy">Classy</option>
+                                <option value="classy-rounded">Classy rounded</option>
+                            </select>
+                        </label>
+                        <label>Corner frame
+                            <select id="design-corners">
+                                <option value="square">Square</option>
+                                <option value="extra-rounded">Rounded</option>
+                                <option value="dot">Circle</option>
+                            </select>
+                        </label>
+                        <label>Corner centre
+                            <select id="design-corner-dots">
+                                <option value="square">Square</option>
+                                <option value="dot">Circle</option>
+                            </select>
+                        </label>
+                    </div>
+                    <label class="logo-pick">Your logo (PNG, JPEG or WebP)
+                        <input type="file" id="design-logo" accept="image/png,image/jpeg,image/webp">
+                    </label>
+                    <div id="logo-size-row" hidden>
+                        <label>Logo size <input type="range" id="design-logo-size" min="0.15" max="0.4" step="0.01"></label>
+                    </div>
+                    <div class="actions">
+                        <button type="button" id="save-design">Save design</button>
+                        <button type="button" class="secondary" id="remove-logo" hidden>Remove logo</button>
+                    </div>
+                    <p class="message" id="design-message" role="status"></p>
+                    <p class="hint">Test a designed code with a real phone before printing it.</p>
+                </div>
+            </div>
+            <div class="stats">
+                <div><strong id="total">0</strong> total scans</div>
+                <div><strong id="unique">0</strong> unique visitors (estimate)</div>
+            </div>
+            <h2>Last 30 days</h2>
+            <div class="chart-box"><canvas id="chart" aria-label="Scans per day for the last 30 days" role="img"></canvas></div>
+            <h2>Scans by hour of day (all time)</h2>
+            <div class="chart-box"><canvas id="hour-chart" aria-label="Scans by hour of day" role="img"></canvas></div>
+
+            <h2>Breakdown (top 10 each)</h2>
+            <div class="breakdowns" id="breakdowns"></div>
+
+            <div class="top">
+                <h2>Visitor leads</h2>
+                <a id="export-csv" class="export" download>Export CSV</a>
+            </div>
+            <p id="no-leads" hidden>No leads yet.</p>
+            <p class="hint" id="lead-note" hidden></p>
+            <div class="table-scroll" id="leads-box" hidden>
+                <table>
+                    <thead><tr><th>Time</th><th>Name</th><th>Phone</th><th>Email</th><th>Location (approx.)</th><th>Actions</th></tr></thead>
+                    <tbody id="leads"></tbody>
+                </table>
+            </div>
+
+            <h2>Recent scans (up to 100)</h2>
+            <p id="no-scans" hidden>No scans yet.</p>
+            <div class="table-scroll" id="scans-box" hidden>
+                <table>
+                    <thead><tr><th>Time</th><th>Device</th><th>System</th><th>Browser</th><th>Location (approx.)</th></tr></thead>
+                    <tbody id="scans"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <form class="panel" id="delete-account" hidden>
+            <h2>Delete my account</h2>
+            <p class="hint">
+                This permanently deletes your account, QR codes, scans and leads. Printed codes will stop
+                working. Export any leads you need first. This cannot be undone.
+            </p>
+            <div class="row">
+                <div class="grow">
+                    <label for="delete-email">Type your account email to confirm</label>
+                    <input type="email" id="delete-email" autocomplete="off" required>
+                </div>
+                <button type="submit">Delete my account</button>
+            </div>
+            <p class="message" id="delete-message" role="alert"></p>
+        </form>
+    </main>
+    <script src="https://cdn.jsdelivr.net/npm/qr-code-styling@1.9.2/lib/qr-code-styling.js" integrity="sha384-P7sw4KeI1SDhOs6wYFsBysIIHFqMTgG4y9vunEfL8ZuV0WhnHsh9MRu9Rso17MtY" crossorigin="anonymous"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+    <script src="designer.js"></script>
+    <script src="dashboard.js"></script>
+</body>
+</html>

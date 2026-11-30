@@ -1,0 +1,72 @@
+/* Sign-in, register, dashboard and admin pages. Colours come from style.css.
+   ":not(#clerk *)" keeps these rules away from the boxes Clerk draws. */
+body.app { display: block; min-height: 100vh; padding: 28px 16px; }
+.app [hidden] { display: none !important; }
+.wrap { max-width: 1000px; margin: 0 auto; }
+.narrow { max-width: 420px; margin-top: 6vh; }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px; margin-bottom: 18px; }
+.app h1:not(#clerk *) { font-size: 24px; letter-spacing: -0.02em; }
+.app h2 { font-size: 17px; margin-bottom: 12px; }
+.app a:not(#clerk *) { color: var(--accent-dark); }
+.top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+.top nav { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 14px; }
+.app label:not(#clerk *) { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.app input:not(#clerk *), .app select:not(#clerk *) { width: 100%; padding: 11px 12px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: var(--text); font-size: 15px; }
+.app input:not(#clerk *):focus, .app select:not(#clerk *):focus { outline: 3px solid #c7d2fe; border-color: var(--accent); }
+.app button:not(#clerk *) { padding: 11px 16px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600; font-size: 14px; cursor: pointer; }
+.app button:not(#clerk *):hover { background: var(--accent-dark); }
+.app button.secondary:not(#clerk *), .app button.chip:not(#clerk *) { background: var(--accent-soft); color: var(--accent-dark); }
+.app button.secondary:not(#clerk *):hover, .app button.chip:not(#clerk *):hover { background: #e0e7ff; }
+.app button:not(#clerk *):focus-visible, .app a:not(#clerk *):focus-visible { outline: 3px solid #a5b4fc; outline-offset: 2px; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+.row > .grow { flex: 1 1 220px; }
+.message { min-height: 20px; margin-top: 10px; font-size: 14px; font-weight: 600; color: #9a3412; }
+.warning { background: #fffbeb; border-color: #fcd34d; font-size: 14px; }
+.hint { margin: 8px 0; font-size: 13px; color: var(--muted); }
+.table-scroll { overflow-x: auto; }
+.app table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.app th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.app th, .app td { text-align: left; padding: 11px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.app td.url { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.app td .actions button { padding: 7px 11px; font-size: 13px; }
+.badge { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 20px; background: #dcfce7; color: #166534; }
+.badge.paused { background: #ffedd5; color: #9a3412; }
+.stats { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 18px; }
+.stats > div { flex: 1 1 180px; padding: 14px 16px; background: var(--accent-soft); border-radius: 12px; font-size: 13px; color: var(--muted); }
+.stats strong { display: block; font-size: 30px; color: var(--text); }
+.chart-box { position: relative; height: 240px; margin-bottom: 20px; }
+.breakdowns { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-bottom: 20px; }
+.breakdowns h3 { font-size: 13px; margin-bottom: 4px; color: var(--muted); }
+.breakdowns li { display: flex; justify-content: space-between; gap: 8px; list-style: none; font-size: 14px; padding: 5px 0; border-bottom: 1px solid var(--border); }
+
+/* QR designer */
+.short-link { margin-bottom: 14px; font-size: 14px; overflow-wrap: anywhere; }
+.designer { display: grid; grid-template-columns: 304px minmax(0, 1fr); gap: 26px; margin-bottom: 22px; }
+.preview { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+#qr-image { width: 304px; max-width: 100%; padding: 11px; background: #fff; border: 1px solid var(--border); border-radius: 14px; line-height: 0; }
+#qr-image canvas { max-width: 100%; height: auto !important; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.app button.chip:not(#clerk *) { padding: 7px 14px; border-radius: 20px; }
+.control-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.app input[type=color]:not(#clerk *) { height: 42px; padding: 4px; cursor: pointer; }
+.app input[type=range]:not(#clerk *) { padding: 0; border: 0; accent-color: var(--accent); }
+.logo-pick { margin-bottom: 12px; }
+#logo-size-row { margin-bottom: 12px; }
+@media (max-width: 760px) {
+    .designer { grid-template-columns: minmax(0, 1fr); }
+    .control-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Sign-in and register */
+.field { margin-top: 14px; }
+.google-button { display: block; margin-top: 14px; padding: 11px; border: 1px solid var(--border); border-radius: 10px; text-align: center; text-decoration: none; font-weight: 600; }
+.switches { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; font-size: 14px; }
+.prose p, .prose h2 { margin-top: 12px; }
+.register .intro { text-align: center; margin-bottom: 18px; }
+.register .intro p { margin-top: 8px; font-size: 14px; color: var(--muted); }
+.register-link { margin-bottom: 10px; }
+
+/* Clerk draws its own card, so the surrounding panel steps aside. */
+.app .panel.clerk-panel { background: none; border: 0; box-shadow: none; padding: 0; }
+.clerk-panel #clerk { display: flex; justify-content: center; max-width: 100%; }
