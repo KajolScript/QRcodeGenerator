@@ -152,6 +152,16 @@ body {
     border-radius: var(--border-radius);
 }
 
+.tracker-link {
+    position: fixed;
+    bottom: 12px;
+    font-size: 14px;
+}
+
+.tracker-link a {
+    color: var(--text-color);
+}
+
 /* Responsive Design */
 @media screen and (max-width: 520px) {
     .box {

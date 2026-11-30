@@ -1,0 +1,35 @@
+/* Login and dashboard pages. Builds on the colours in style.css. */
+body.app { display: block; height: auto; min-height: 100vh; padding: 24px 16px; color: #fff; }
+.app [hidden] { display: none !important; }
+.wrap { max-width: 960px; margin: 0 auto; }
+.narrow { max-width: 400px; margin-top: 10vh; }
+.panel { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: var(--border-radius); padding: 20px; margin-bottom: 18px; }
+.app h1 { color: var(--text-color); font-size: 24px; }
+.app h2 { color: var(--text-color); font-size: 18px; margin-bottom: 12px; }
+.top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+.top nav { display: flex; gap: 12px; align-items: center; }
+.app a { color: var(--text-color); }
+.app label { display: block; font-size: 14px; margin-bottom: 4px; }
+.app input { width: 100%; padding: 11px 12px; border-radius: 8px; border: 1px solid var(--text-color); background: #fff; color: #111; font-size: 15px; }
+.app button { padding: 10px 16px; border: 0; border-radius: 8px; background: var(--button-gradient); color: #fff; font-weight: bold; font-size: 14px; cursor: pointer; }
+.app button.secondary { background: rgba(255, 255, 255, 0.18); }
+.app button:focus-visible, .app a:focus-visible { outline: 3px solid #FFC75F; outline-offset: 2px; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+.row > .grow { flex: 1 1 220px; }
+.message { min-height: 20px; margin-top: 10px; color: #FFC75F; font-size: 14px; }
+.warning { border-color: #FFC75F; font-size: 14px; }
+.table-scroll { overflow-x: auto; }
+.app table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.app th, .app td { text-align: left; padding: 9px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.2); vertical-align: middle; }
+.app td.url { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.app .actions button { padding: 6px 10px; font-size: 13px; }
+.badge { font-size: 12px; padding: 2px 8px; border-radius: 20px; background: #1f6f4a; }
+.badge.paused { background: #7a4b12; }
+.stats { display: flex; gap: 32px; margin-bottom: 16px; }
+.stats strong { display: block; font-size: 28px; }
+.chart-box { position: relative; height: 240px; margin-bottom: 18px; }
+.qr-panel { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; margin-bottom: 18px; }
+#qr-image { background: #fff; padding: 12px; border-radius: 8px; line-height: 0; }
+.qr-panel .info { flex: 1 1 220px; overflow-wrap: anywhere; }
+.qr-panel .info > * { margin-bottom: 10px; }

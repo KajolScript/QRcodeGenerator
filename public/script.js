@@ -15,10 +15,14 @@ sizes.addEventListener('change',(e)=>{
     isEmptyInput();
 });
 
-downloadBtn.addEventListener('click', ()=>{
+downloadBtn.addEventListener('click', (e)=>{
     let img = document.querySelector('.qr-body img');
 
-    if(img !== null){
+    if(!document.querySelector('.qr-body canvas')){
+        e.preventDefault();
+        alert("Generate a QR code before downloading");
+    }
+    else if(img !== null){
         let imgAtrr = img.getAttribute('src');
         downloadBtn.setAttribute("href", imgAtrr);
     }

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Log in | QR Tracker</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="app.css">
+</head>
+<body class="app">
+    <main class="wrap narrow">
+        <form class="panel" id="login-form">
+            <h1>Log in</h1>
+            <p style="margin: 14px 0 4px"><label for="password">Admin password</label></p>
+            <input type="password" id="password" autocomplete="current-password" required autofocus>
+            <p style="margin-top: 14px"><button type="submit">Log in</button></p>
+            <p class="message" id="message" role="alert"></p>
+        </form>
+        <p><a href="index.html">Back to the QR generator</a></p>
+    </main>
+    <script src="login.js"></script>
+</body>
+</html>
