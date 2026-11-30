@@ -5,9 +5,9 @@ import { registerLinks } from './routes/links.js';
 import { registerRedirect } from './routes/redirect.js';
 import { registerSafety } from './routes/safety.js';
 
-// fetcher is replaced in tests so that no request goes to Google.
-export function createApp({ db, env, waitUntil = () => {}, fetcher, app = new Hono() }) {
-    const deps = { db, env, waitUntil, fetcher };
+// fetcher and clerk are replaced in tests so that no request leaves the computer.
+export function createApp({ db, env, waitUntil = () => {}, fetcher, clerk, app = new Hono() }) {
+    const deps = { db, env, waitUntil, fetcher, clerk };
     app.get('/', (c) => c.redirect('/index.html'));
     registerRedirect(app, deps);
     registerAuth(app, deps); // Must come before the routes it protects.

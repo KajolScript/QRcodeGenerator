@@ -31,6 +31,9 @@ async function api(path, { method = 'GET', body } = {}) {
     return data;
 }
 
+// The designer saves through the same helper.
+window.dashboardApi = api;
+
 const showMessage = (text) => { $('message').textContent = text; };
 
 // Text is always added as text, so saved or visitor-supplied values cannot run as HTML.
@@ -134,10 +137,7 @@ async function showDetails(id) {
     const url = shortUrl(stats.link);
     $('short-url').textContent = url;
     $('short-url').href = url;
-    $('qr-image').replaceChildren();
-    if (window.QRCode) {
-        new QRCode($('qr-image'), { text: url, width: 220, height: 220, colorDark: '#000', colorLight: '#fff' });
-    }
+    window.qrDesigner.show(stats.link, url);
 
     $('total').textContent = stats.total;
     $('unique').textContent = stats.unique_visitors;
@@ -220,14 +220,14 @@ function drawChart(canvasId, labels, values) {
         type: 'bar',
         data: {
             labels,
-            datasets: [{ label: 'Scans', data: values, backgroundColor: '#FFC75F' }],
+            datasets: [{ label: 'Scans', data: values, backgroundColor: '#6366f1', borderRadius: 4 }],
         },
         options: {
             maintainAspectRatio: false,
             plugins: { legend: { display: false } },
             scales: {
-                x: { ticks: { color: '#fff' } },
-                y: { beginAtZero: true, ticks: { color: '#fff', precision: 0 } },
+                x: { ticks: { color: '#475569' }, grid: { display: false } },
+                y: { beginAtZero: true, ticks: { color: '#475569', precision: 0 } },
             },
         },
     });
@@ -264,28 +264,11 @@ $('link-form').addEventListener('submit', async (e) => {
 $('cancel-edit').addEventListener('click', stopEdit);
 $('close-details').addEventListener('click', closeDetails);
 
-$('download-qr').addEventListener('click', () => {
-    const canvas = $('qr-image').querySelector('canvas');
-    if (!canvas) return showMessage('The QR code library did not load. Reload the page.');
-    // A white margin around the code helps phone cameras read it.
-    const margin = 24;
-    const output = document.createElement('canvas');
-    output.width = canvas.width + margin * 2;
-    output.height = canvas.height + margin * 2;
-    const context = output.getContext('2d');
-    context.fillStyle = '#fff';
-    context.fillRect(0, 0, output.width, output.height);
-    context.drawImage(canvas, margin, margin);
-    const anchor = document.createElement('a');
-    anchor.href = output.toDataURL('image/png');
-    anchor.download = `${$('details-title').textContent.replace(/[^\p{L}\p{N}_-]+/gu, '_') || 'QR_Code'}.png`;
-    anchor.click();
-});
-
 $('logout').addEventListener('click', async () => {
     try {
         await api('/api/auth/logout', { method: 'POST' });
-        window.location.href = 'login.html';
+        // The login page also signs out of Clerk, when Clerk is in use.
+        window.location.href = 'login.html?signout=1';
     } catch (error) {
         showMessage(error.message);
     }
@@ -296,6 +279,7 @@ function applySettings(next) {
     settings = next;
     $('who').textContent = settings.name;
     $('admin-link').hidden = !settings.is_admin;
+    $('delete-account').hidden = settings.is_admin;
     $('privacy-contact').value = settings.privacy_contact;
     $('retention-days').value = settings.retention_days ?? '';
     $('form-unavailable').hidden = settings.lead_form_available;
@@ -314,6 +298,17 @@ $('privacy-form').addEventListener('submit', async (e) => {
         $('privacy-message').textContent = 'Saved.';
     } catch (error) {
         $('privacy-message').textContent = error.message;
+    }
+});
+
+$('delete-account').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!window.confirm('Delete your account and all its data? This cannot be undone.')) return;
+    try {
+        await api('/api/account/delete', { method: 'POST', body: { email: $('delete-email').value } });
+        window.location.href = 'login.html';
+    } catch (error) {
+        $('delete-message').textContent = error.message;
     }
 });
 

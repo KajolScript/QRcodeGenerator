@@ -11,6 +11,7 @@
     <main class="wrap narrow">
         <div class="panel">
             <h1 id="heading">Sign in</h1>
+            <div id="clerk" hidden></div>
             <p id="google" hidden><a class="google-button" href="/api/auth/google">Continue with Google</a></p>
 
             <form id="auth-form">
@@ -30,13 +31,14 @@
                 <p class="message" id="message" role="alert"></p>
             </form>
 
-            <p class="switches">
+            <p class="switches" id="switches">
                 <a href="#signin" data-mode="signin">Sign in</a>
                 <a href="#signup" data-mode="signup" id="to-signup" hidden>Create an account</a>
                 <a href="#forgot" data-mode="forgot" id="to-forgot" hidden>Forgot password?</a>
             </p>
             <p class="hint">By using this service you agree to the <a href="terms.html">terms and privacy notice</a>.</p>
         </div>
+        <p class="register-link">New here? <a href="register.html">Create an account</a></p>
         <p><a href="index.html">Back to the QR generator</a></p>
     </main>
     <script src="login.js"></script>

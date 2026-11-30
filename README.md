@@ -52,6 +52,28 @@ stops working as soon as this version is deployed, so set up Google or email fir
 Before opening sign-up, review `public/terms.html` and add your contact. Vercel Hobby is
 for non-commercial use only.
 
+## Clerk sign-in (test mode)
+
+When `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` and `APP_URL` are all set, Clerk is the
+only way to sign in. Without them, the app's own Google and email sign-in are used.
+
+- Clerk confirms who someone is. The app then starts its own 7-day session, so disabling a
+  user inside Clerk does not end it at once. Use the app's admin page to cut access.
+- Only verified email addresses are accepted. `ADMIN_EMAIL` and `SIGNUP_ENABLED` still apply.
+- Test keys are for development: Clerk limits development instances to 100 users, and
+  production needs a domain you own.
+- Run `npm run migrate` before deploying.
+
+## QR designer
+
+Each tracked code can have its own colours, dot and corner styles and a centre logo, set
+on the dashboard and downloaded as PNG or SVG. It uses `qr-code-styling` 1.9.2, loaded
+with an integrity check. Logos are shrunk in the browser; the server accepts only small
+PNG, JPEG or WebP images and colours with enough contrast to scan. A design changes only
+how the image looks, so codes already printed keep working. Test each design with a phone.
+
+Run `npm run migrate` before deploying (`migrations/0005_design.sql`).
+
 ## Visitor lead form
 
 Each tracked code can show a form (name, phone, email) before the destination: off,

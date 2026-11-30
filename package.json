@@ -11,9 +11,12 @@
     "migrate": "node --env-file-if-exists=.env scripts/migrate.js",
     "test": "node --test",
     "build": "node scripts/build.js",
-    "dev:local": "node --env-file=.env.example scripts/dev.js"
+    "dev:local": "node --env-file=.env.example scripts/dev.js",
+    "google:keys": "node scripts/set-google-keys.js",
+    "dev:clerk": "node --env-file=.env.example --env-file=.env.clerk.local scripts/dev.js"
   },
   "dependencies": {
+    "@clerk/backend": "^3.33.1",
     "@neon/config": "^1.14.8",
     "@neon/env": "^2.1.11",
     "@neondatabase/serverless": "^1.2.2",

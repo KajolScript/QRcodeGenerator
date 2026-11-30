@@ -1,4 +1,6 @@
 import { randomInt } from 'node:crypto';
+import { bodyLimit } from 'hono/body-limit';
+import { parseDesign, readDesign } from '../lib/design.js';
 import { deleteExpiredLeads, ownerPrivacy, privacyConfig } from '../lib/privacy.js';
 import { hit } from '../lib/rate-limit.js';
 import { FORM_MODES, parseDestination, parseId, parseTimeZone, parseTitle } from '../lib/validate.js';
@@ -138,6 +140,30 @@ export function registerLinks(app, { db, env }) {
         return row ? c.json({ link: toLink(row) }) : c.json({ error: 'Link not found' }, 404);
     });
 
+    const limitDesign = bodyLimit({
+        maxSize: 200 * 1024,
+        onError: (c) => c.json({ error: 'That logo is too large.' }, 413),
+    });
+
+    // Designs are kept apart from the link list, because a logo makes them large.
+    app.patch('/api/links/:id/design', limitDesign, async (c) => {
+        const id = parseId(c.req.param('id'));
+        const body = await c.req.json().catch(() => null);
+        let saved = null; // null puts the plain black and white code back.
+        if (body?.design !== null) {
+            const { design, error } = parseDesign(body?.design);
+            if (error) return c.json({ error }, 400);
+            saved = JSON.stringify(design);
+        }
+        const rows = id
+            ? await db.query(
+                'UPDATE links SET design = $3, updated_at = now() WHERE id = $1 AND user_id = $2 RETURNING id',
+                [id, c.get('user').id, saved],
+            )
+            : [];
+        return rows.length ? c.json({ ok: true }) : c.json({ error: 'Link not found' }, 404);
+    });
+
     app.delete('/api/links/:id', async (c) => {
         const id = parseId(c.req.param('id'));
         const rows = id
@@ -200,10 +226,12 @@ export function registerLinks(app, { db, env }) {
         const hourly = Array.from({ length: 24 }, (_, hour) =>
             Number(hourRows.find((row) => Number(row.hour) === hour)?.scans ?? 0));
 
+        const [{ design }] = await db.query('SELECT design FROM links WHERE id = $1', [id]);
+
         return c.json({
             breakdowns,
             hourly,
-            link: toLink(link),
+            link: { ...toLink(link), design: readDesign(design) },
             total: Number(totals.total),
             unique_visitors: Number(totals.unique_visitors),
             daily: daily.map((row) => ({ day: row.day, scans: Number(row.scans) })),

@@ -243,3 +243,31 @@ test('each user has a limit on codes', async () => {
     assert.equal((await make()).status, 201);
     assert.equal((await make()).status, 403);
 });
+
+test('deleting an account needs confirmation and removes only that user', async () => {
+    const alice = await signedInUser(db, 'alice@example.test');
+    const bob = await signedInUser(db, 'bob@example.test');
+    const body = { title: 'x', destination_url: 'https://example.com' };
+    const { link } = await (await send('/api/links', body, alice.cookie)).json();
+    await send('/api/links', body, bob.cookie);
+    await db.query(
+        `INSERT INTO leads (link_id, name, consent_version, consent_notice) VALUES ($1, 'N', 'v', 't')`,
+        [link.id],
+    );
+
+    assert.equal((await send('/api/account/delete', { email: 'alice@example.test' })).status, 401);
+    assert.equal((await send('/api/account/delete', { email: 'bob@example.test' }, alice.cookie)).status, 400);
+    assert.equal((await send('/api/account/delete', { email: 'Alice@example.test' }, alice.cookie)).status, 200);
+
+    assert.equal((await get('/api/links', alice.cookie)).status, 401);
+    assert.equal((await users()).length, 1);
+    assert.equal((await db.query('SELECT * FROM links')).length, 1);
+    assert.equal((await db.query('SELECT * FROM leads')).length, 0);
+    assert.equal((await db.query('SELECT * FROM sessions')).length, 1);
+});
+
+test('the admin account cannot be deleted from the app', async () => {
+    const admin = await signedInUser(db, 'admin@gmail.com');
+    assert.equal((await send('/api/account/delete', { email: 'admin@gmail.com' }, admin.cookie)).status, 403);
+    assert.equal((await users()).length, 1);
+});

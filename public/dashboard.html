@@ -85,11 +85,58 @@
                 <h2 id="details-title"></h2>
                 <button type="button" class="secondary" id="close-details">Close</button>
             </div>
-            <div class="qr-panel">
-                <div id="qr-image"></div>
-                <div class="info">
-                    <p>Tracking link: <a id="short-url" target="_blank" rel="noopener"></a></p>
-                    <button type="button" id="download-qr">Download QR code</button>
+            <p class="short-link">Tracking link: <a id="short-url" target="_blank" rel="noopener"></a></p>
+            <div class="designer">
+                <div class="preview">
+                    <div id="qr-image"></div>
+                    <div class="actions">
+                        <button type="button" id="download-qr">Download PNG</button>
+                        <button type="button" class="secondary" id="download-svg">Download SVG</button>
+                    </div>
+                </div>
+                <div class="controls">
+                    <h2>Design your QR code</h2>
+                    <div id="presets" class="chips" aria-label="Ready-made styles"></div>
+                    <div class="control-grid">
+                        <label>Dots colour <input type="color" id="design-color"></label>
+                        <label>Corners colour <input type="color" id="design-eye"></label>
+                        <label>Background <input type="color" id="design-background"></label>
+                        <label>Dot style
+                            <select id="design-dots">
+                                <option value="square">Square</option>
+                                <option value="rounded">Rounded</option>
+                                <option value="extra-rounded">Extra rounded</option>
+                                <option value="dots">Dots</option>
+                                <option value="classy">Classy</option>
+                                <option value="classy-rounded">Classy rounded</option>
+                            </select>
+                        </label>
+                        <label>Corner frame
+                            <select id="design-corners">
+                                <option value="square">Square</option>
+                                <option value="extra-rounded">Rounded</option>
+                                <option value="dot">Circle</option>
+                            </select>
+                        </label>
+                        <label>Corner centre
+                            <select id="design-corner-dots">
+                                <option value="square">Square</option>
+                                <option value="dot">Circle</option>
+                            </select>
+                        </label>
+                    </div>
+                    <label class="logo-pick">Your logo (PNG, JPEG or WebP)
+                        <input type="file" id="design-logo" accept="image/png,image/jpeg,image/webp">
+                    </label>
+                    <div id="logo-size-row" hidden>
+                        <label>Logo size <input type="range" id="design-logo-size" min="0.15" max="0.4" step="0.01"></label>
+                    </div>
+                    <div class="actions">
+                        <button type="button" id="save-design">Save design</button>
+                        <button type="button" class="secondary" id="remove-logo" hidden>Remove logo</button>
+                    </div>
+                    <p class="message" id="design-message" role="status"></p>
+                    <p class="hint">Test a designed code with a real phone before printing it.</p>
                 </div>
             </div>
             <div class="stats">
@@ -126,9 +173,26 @@
                 </table>
             </div>
         </section>
+
+        <form class="panel" id="delete-account" hidden>
+            <h2>Delete my account</h2>
+            <p class="hint">
+                This permanently deletes your account, QR codes, scans and leads. Printed codes will stop
+                working. Export any leads you need first. This cannot be undone.
+            </p>
+            <div class="row">
+                <div class="grow">
+                    <label for="delete-email">Type your account email to confirm</label>
+                    <input type="email" id="delete-email" autocomplete="off" required>
+                </div>
+                <button type="submit">Delete my account</button>
+            </div>
+            <p class="message" id="delete-message" role="alert"></p>
+        </form>
     </main>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qr-code-styling@1.9.2/lib/qr-code-styling.js" integrity="sha384-P7sw4KeI1SDhOs6wYFsBysIIHFqMTgG4y9vunEfL8ZuV0WhnHsh9MRu9Rso17MtY" crossorigin="anonymous"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+    <script src="designer.js"></script>
     <script src="dashboard.js"></script>
 </body>
 </html>

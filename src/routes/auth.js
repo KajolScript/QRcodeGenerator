@@ -1,4 +1,5 @@
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import { createClerk } from '../lib/clerk.js';
 import { authorizationUrl, exchangeCode, googleConfig } from '../lib/google.js';
 import { createMailer } from '../lib/mailer.js';
 import { hashPassword, isAcceptablePassword, verifyPassword } from '../lib/password.js';
@@ -15,7 +16,7 @@ const OAUTH_COOKIE = 'oauth';
 const PUBLIC = (path) => path.startsWith('/api/auth/') || path === '/api/report';
 const CHECK_EMAIL = { ok: true, message: 'If that address can be used, we have sent it a link. Check your email.' };
 
-export function registerAuth(app, { db, env, fetcher }) {
+export function registerAuth(app, { db, env, fetcher, clerk = createClerk(env) }) {
     const configured = () => (env.SESSION_SECRET?.length ?? 0) >= 32;
     // New accounts are opened only when the owner says so. The admin can always join.
     const maySignUp = (email) => env.SIGNUP_ENABLED === 'true' || isAdminEmail(env, email);
@@ -46,11 +47,69 @@ export function registerAuth(app, { db, env, fetcher }) {
         await next();
     });
 
-    app.get('/api/auth/options', (c) => c.json({
-        google: Boolean(googleConfig(env)),
-        email: Boolean(createMailer(env) && env.APP_URL),
-        signup: env.SIGNUP_ENABLED === 'true',
-    }));
+    // When Clerk is set up it is the only way in, and the other sign-in routes are off.
+    const CLERK_ROUTES = ['/api/auth/options', '/api/auth/clerk', '/api/auth/logout'];
+    app.use('/api/auth/*', async (c, next) => {
+        if (clerk && !CLERK_ROUTES.includes(c.req.path)) return c.json({ error: 'Not found' }, 404);
+        await next();
+    });
+
+    app.get('/api/auth/options', (c) => c.json(clerk
+        ? { clerk: { publishableKey: clerk.publishableKey, host: clerk.host }, google: false, email: false }
+        : {
+            google: Boolean(googleConfig(env)),
+            email: Boolean(createMailer(env) && env.APP_URL),
+            signup: env.SIGNUP_ENABLED === 'true',
+        }));
+
+    // Finds or creates the local account for a Clerk user with a verified email.
+    async function resolveClerkUser(clerkId, profile) {
+        const columns = 'id, email, email_verified, is_disabled, clerk_id';
+        const [known] = await db.query(`SELECT ${columns} FROM users WHERE clerk_id = $1`, [clerkId]);
+        if (known) return known.is_disabled ? { error: 'This account is disabled.' } : { user: known };
+
+        const [existing] = await db.query(`SELECT ${columns} FROM users WHERE email = $1`, [profile.email]);
+        if (existing) {
+            if (existing.is_disabled) return { error: 'This account is disabled.' };
+            // The address already belongs to a different Clerk user.
+            if (existing.clerk_id) return { error: 'This email is linked to another sign-in. Contact the owner.' };
+            // An unconfirmed account may have been started by someone else: drop its password.
+            await db.query(
+                `UPDATE users SET clerk_id = $2, email_verified = TRUE,
+                     password_hash = CASE WHEN email_verified THEN password_hash ELSE NULL END
+                 WHERE id = $1`,
+                [existing.id, clerkId],
+            );
+            return { user: existing };
+        }
+        if (!maySignUp(profile.email)) return { error: 'New accounts are not open yet.' };
+        const [created] = await db.query(
+            'INSERT INTO users (email, name, clerk_id, email_verified) VALUES ($1, $2, $3, TRUE) RETURNING id, email',
+            [profile.email, profile.name, clerkId],
+        );
+        return { user: created };
+    }
+
+    // Exchanges a Clerk session token for this app's own session cookie.
+    app.post('/api/auth/clerk', async (c) => {
+        if (!clerk) return c.json({ error: 'Not found' }, 404);
+        if (!(await allow('clerk-ip', clientIp(c), 30))) return tooMany(c);
+        // Only a token sent by our own page counts, not one in a cookie.
+        if (!c.req.header('authorization')?.startsWith('Bearer ')) return c.json({ error: 'Please sign in' }, 401);
+        const clerkId = await clerk.verify(c.req.raw).catch((error) => {
+            console.error('Clerk sign-in failed:', error.message);
+            return null;
+        });
+        if (!clerkId) return c.json({ error: 'Your sign-in could not be confirmed. Please try again.' }, 401);
+        const profile = await clerk.profile(clerkId);
+        if (!profile) return c.json({ error: 'Verify your email address first.' }, 403);
+
+        const { user, error } = await resolveClerkUser(clerkId, profile);
+        if (error) return c.json({ error }, 403);
+        await claimUnownedLinks(Number(user.id), user.email);
+        await startSession(c, db, user.id);
+        return c.json({ ok: true });
+    });
 
     app.post('/api/auth/login', async (c) => {
         const body = await c.req.json().catch(() => null);
@@ -146,6 +205,26 @@ export function registerAuth(app, { db, env, fetcher }) {
     });
 
     app.post('/api/auth/logout', async (c) => {
+        await endSession(c, db);
+        return c.json({ ok: true });
+    });
+
+    // Not under /api/auth/, so a session is required. Typing the email prevents accidents.
+    app.post('/api/account/delete', async (c) => {
+        const user = c.get('user');
+        if (user.isAdmin) return c.json({ error: 'The admin account cannot be deleted here.' }, 403);
+        const body = await c.req.json().catch(() => null);
+        if (parseEmail(body?.email) !== user.email) {
+            return c.json({ error: 'Type your account email exactly to confirm.' }, 400);
+        }
+        // Remove the Clerk sign-in first: if that fails, nothing is deleted and they can retry.
+        const [{ clerk_id: clerkId }] = await db.query('SELECT clerk_id FROM users WHERE id = $1', [user.id]);
+        if (clerkId) {
+            if (!clerk) return c.json({ error: 'Account deletion is unavailable right now.' }, 503);
+            await clerk.deleteUser(clerkId);
+        }
+        // The database also removes this user's codes, scans, leads, reports, sessions and tokens.
+        await db.query('DELETE FROM users WHERE id = $1', [user.id]);
         await endSession(c, db);
         return c.json({ ok: true });
     });

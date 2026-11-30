@@ -14,6 +14,7 @@ const ERRORS = {
     limit: 'Too many attempts. Try again in 15 minutes.',
 };
 let mode = 'signin';
+const isRegisterPage = () => document.body.dataset.mode === 'signup';
 
 function setMode(next) {
     mode = MODES[next] ? next : 'signin';
@@ -26,7 +27,10 @@ function setMode(next) {
     $('message').textContent = '';
 }
 
-window.addEventListener('hashchange', () => setMode(window.location.hash.slice(1)));
+let usingClerk = false;
+window.addEventListener('hashchange', () => {
+    if (!usingClerk) setMode(window.location.hash.slice(1));
+});
 
 $('auth-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -54,11 +58,102 @@ $('auth-form').addEventListener('submit', async (e) => {
     }
 });
 
+function loadScript(src, attributes = {}) {
+    return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        Object.assign(script, { src, async: false, crossOrigin: 'anonymous', onload: resolve });
+        script.onerror = () => reject(new Error('Could not load sign-in'));
+        for (const [name, value] of Object.entries(attributes)) script.setAttribute(name, value);
+        document.head.append(script);
+    });
+}
+
+// Clerk shows the sign-in boxes. This app then starts its own session.
+async function startClerk({ publishableKey, host }, signOut) {
+    usingClerk = true;
+    $('auth-form').hidden = true;
+    $('switches').hidden = true;
+    $('heading').hidden = true;
+    $('clerk').hidden = false;
+    $('clerk').closest('.panel').classList.add('clerk-panel');
+
+    await loadScript(`https://${host}/npm/@clerk/ui@1/dist/ui.browser.js`);
+    await loadScript(`https://${host}/npm/@clerk/clerk-js@6/dist/clerk.browser.js`,
+        { 'data-clerk-publishable-key': publishableKey });
+    await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor }, telemetry: false });
+
+    if (signOut) {
+        await window.Clerk.signOut();
+        window.location.replace('login.html');
+        return;
+    }
+
+    let exchanging = false;
+    const exchange = async () => {
+        if (exchanging || !window.Clerk.session) return;
+        exchanging = true;
+        const response = await fetch('/api/auth/clerk', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${await window.Clerk.session.getToken()}`,
+            },
+            body: '{}',
+        });
+        if (response.ok) {
+            window.location.replace('dashboard.html');
+            return;
+        }
+        const data = await response.json().catch(() => ({}));
+        $('clerk').replaceChildren(signOutLink());
+        $('heading').hidden = false;
+        $('message').textContent = data.error || 'Could not sign in';
+        $('auth-form').hidden = false;
+        for (const el of $('auth-form').querySelectorAll('.field')) el.hidden = true;
+    };
+
+    if (window.Clerk.isSignedIn) {
+        await exchange();
+        return;
+    }
+    // Clerk moves between its own steps using the "#" part of the address, so these pages
+    // must not use it. Sign-up has its own page, register.html.
+    // Every path ends on login.html, which starts the app session and opens the dashboard.
+    // Sign-in can turn into sign-up and back, so both directions are set.
+    const urls = {
+        signInUrl: '/login.html',
+        signUpUrl: '/register.html',
+        forceRedirectUrl: '/login.html',
+        signUpForceRedirectUrl: '/login.html',
+        signInForceRedirectUrl: '/login.html',
+    };
+    if (isRegisterPage()) window.Clerk.mountSignUp($('clerk'), urls);
+    else window.Clerk.mountSignIn($('clerk'), urls);
+    window.Clerk.addListener(() => exchange());
+}
+
+function signOutLink() {
+    const link = document.createElement('a');
+    link.href = 'login.html?signout=1';
+    link.textContent = 'Use a different account';
+    return link;
+}
+
 async function start() {
-    setMode(window.location.hash.slice(1));
+    const query = new URLSearchParams(window.location.search);
+    const options = await (await fetch('/api/auth/options')).json();
+    if (options.clerk) {
+        await startClerk(options.clerk, query.has('signout'));
+        return;
+    }
+    setMode(isRegisterPage() ? 'signup' : window.location.hash.slice(1));
+    // Without Clerk, say so plainly if sign-up cannot work.
+    if (isRegisterPage() && !(options.email && options.signup)) {
+        $('auth-form').hidden = true;
+        if (!options.google) $('heading').textContent = 'Sign-up is not available right now';
+    }
     const error = new URLSearchParams(window.location.search).get('error');
     if (ERRORS[error]) $('message').textContent = ERRORS[error];
-    const options = await (await fetch('/api/auth/options')).json();
     $('google').hidden = !options.google;
     $('to-signup').hidden = !(options.email && options.signup);
     $('to-forgot').hidden = !options.email;
