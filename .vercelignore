@@ -1,0 +1,7 @@
+# Keep local secrets and local data out of Vercel uploads.
+.env
+.env.*
+.data
+.neon
+.claude
+env.txt

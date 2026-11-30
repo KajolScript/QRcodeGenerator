@@ -10,7 +10,8 @@
     "dev": "node --env-file-if-exists=.env scripts/dev.js",
     "migrate": "node --env-file-if-exists=.env scripts/migrate.js",
     "test": "node --test",
-    "build": "node scripts/build.js"
+    "build": "node scripts/build.js",
+    "vercel:env": "node scripts/set-vercel-env.js"
   },
   "dependencies": {
     "@neon/config": "^1.14.8",
