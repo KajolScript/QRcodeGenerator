@@ -70,3 +70,4 @@ body.app { display: block; min-height: 100vh; padding: 28px 16px; }
 /* Clerk draws its own card, so the surrounding panel steps aside. */
 .app .panel.clerk-panel { background: none; border: 0; box-shadow: none; padding: 0; }
 .clerk-panel #clerk { display: flex; justify-content: center; max-width: 100%; }
+#scans-box, #no-scans { margin-bottom: 22px; }

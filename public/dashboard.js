@@ -5,9 +5,6 @@ let editingId = null;
 let openId = null;
 let chart = null;
 let hourChart = null;
-let settings = { lead_form_available: false, retention_days: null };
-
-const FORM_LABELS = { off: 'Off', optional: 'Optional', required: 'Required' };
 
 // Calls the API. Sends the user to the login page if the session has ended.
 async function api(path, { method = 'GET', body } = {}) {
@@ -71,8 +68,6 @@ async function loadLinks() {
         cell(row, link.title);
         cell(row, link.destination_url, 'url').title = link.destination_url;
         cell(row, String(link.scan_count));
-        cell(row, String(link.lead_count));
-        cell(row, FORM_LABELS[link.form_mode]);
         const badge = document.createElement('span');
         badge.className = link.is_active ? 'badge' : 'badge paused';
         badge.textContent = link.is_active ? 'Active' : 'Paused';
@@ -99,7 +94,7 @@ async function loadLinks() {
 
 async function deleteLink(link) {
     const sure = window.confirm(
-        `Delete "${link.title}" with all its scans and leads? Printed codes will stop working. This cannot be undone.`,
+        `Delete "${link.title}" with all its scan records? Printed codes will stop working. This cannot be undone.`,
     );
     if (!sure) return;
     await api(`/api/links/${link.id}`, { method: 'DELETE' });
@@ -112,7 +107,6 @@ function startEdit(link) {
     editingId = link.id;
     $('title').value = link.title;
     $('destination').value = link.destination_url;
-    $('form-mode').value = link.form_mode;
     $('form-title').textContent = 'Edit QR code (the printed code stays the same)';
     $('save').textContent = 'Save';
     $('cancel-edit').hidden = false;
@@ -146,7 +140,6 @@ async function showDetails(id) {
     hourChart?.destroy();
     hourChart = drawChart('hour-chart', stats.hourly.map((_, hour) => `${hour}:00`), stats.hourly);
     showBreakdowns(stats.breakdowns);
-    await showLeads(id);
 
     $('scans').replaceChildren();
     $('no-scans').hidden = stats.recent.length > 0;
@@ -184,36 +177,6 @@ function showBreakdowns(breakdowns) {
     }));
 }
 
-async function showLeads(id) {
-    const { total, leads } = await api(`/api/links/${id}/leads`);
-    $('leads').replaceChildren();
-    $('no-leads').hidden = total > 0;
-    $('leads-box').hidden = total === 0;
-    $('export-csv').hidden = total === 0;
-    $('export-csv').href = `/api/links/${id}/leads.csv`;
-    $('lead-note').hidden = total === 0;
-    $('lead-note').textContent = [
-        total > leads.length ? `Showing the latest ${leads.length} of ${total}. The CSV has all of them.` : '',
-        settings.retention_days ? `Leads are deleted after ${settings.retention_days} days.` : '',
-        'Exported files are not deleted automatically.',
-    ].filter(Boolean).join(' ');
-
-    for (const lead of leads) {
-        const row = $('leads').insertRow();
-        cell(row, new Date(lead.consented_at).toLocaleString());
-        cell(row, lead.name);
-        cell(row, lead.phone || '-');
-        cell(row, lead.email || '-');
-        cell(row, [lead.city, lead.country].filter(Boolean).join(', ') || 'Unknown');
-        cell(row, button('Delete', async () => {
-            if (!window.confirm(`Delete the details for "${lead.name}"? This cannot be undone.`)) return;
-            await api(`/api/leads/${lead.id}`, { method: 'DELETE' });
-            await loadLinks();
-            await showLeads(id);
-        }));
-    }
-}
-
 function drawChart(canvasId, labels, values) {
     if (!window.Chart) return null;
     return new Chart($(canvasId), {
@@ -242,8 +205,6 @@ $('link-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     showMessage('');
     const body = { title: $('title').value, destination_url: $('destination').value };
-    // Left out when unavailable, so editing other fields still works.
-    if (settings.lead_form_available || $('form-mode').value === 'off') body.form_mode = $('form-mode').value;
     const id = editingId;
     $('save').disabled = true;
     try {
@@ -275,45 +236,11 @@ $('logout').addEventListener('click', async () => {
 });
 
 $('local-warning').hidden = !['localhost', '127.0.0.1'].includes(window.location.hostname);
-function applySettings(next) {
-    settings = next;
-    $('who').textContent = settings.name;
-    $('admin-link').hidden = !settings.is_admin;
-    $('delete-account').hidden = settings.is_admin;
-    $('privacy-contact').value = settings.privacy_contact;
-    $('retention-days').value = settings.retention_days ?? '';
-    $('form-unavailable').hidden = settings.lead_form_available;
-    for (const option of $('form-mode').options) {
-        option.disabled = option.value !== 'off' && !settings.lead_form_available;
-    }
-}
-
-$('privacy-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    try {
-        applySettings(await api('/api/settings', {
-            method: 'PATCH',
-            body: { privacy_contact: $('privacy-contact').value, retention_days: Number($('retention-days').value) },
-        }));
-        $('privacy-message').textContent = 'Saved.';
-    } catch (error) {
-        $('privacy-message').textContent = error.message;
-    }
-});
-
-$('delete-account').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!window.confirm('Delete your account and all its data? This cannot be undone.')) return;
-    try {
-        await api('/api/account/delete', { method: 'POST', body: { email: $('delete-email').value } });
-        window.location.href = 'login.html';
-    } catch (error) {
-        $('delete-message').textContent = error.message;
-    }
-});
 
 async function start() {
-    applySettings(await api('/api/settings'));
+    const account = await api('/api/settings');
+    $('who').textContent = account.name;
+    $('admin-link').hidden = !account.is_admin;
     await loadLinks();
 }
 
