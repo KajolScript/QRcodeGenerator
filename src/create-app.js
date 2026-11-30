@@ -8,7 +8,9 @@ import { registerSafety } from './routes/safety.js';
 // fetcher and clerk are replaced in tests so that no request leaves the computer.
 export function createApp({ db, env, waitUntil = () => {}, fetcher, clerk, app = new Hono() }) {
     const deps = { db, env, waitUntil, fetcher, clerk };
-    app.get('/', (c) => c.redirect('/index.html'));
+    // The site opens on sign-in. Old bookmarks to the removed generator page land there too.
+    app.get('/', (c) => c.redirect('/login.html'));
+    app.get('/index.html', (c) => c.redirect('/login.html'));
     registerRedirect(app, deps);
     registerAuth(app, deps); // Must come before the routes it protects.
     registerLinks(app, deps);

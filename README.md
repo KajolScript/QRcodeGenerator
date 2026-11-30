@@ -1,6 +1,6 @@
 # QR Code Tracker
 
-A QR code generator with tracked (dynamic) QR codes and a private dashboard.
+Tracked (dynamic) QR codes with a private dashboard for each user. The site opens on sign-in.
 The design is described in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Run on your computer
