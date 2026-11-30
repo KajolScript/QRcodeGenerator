@@ -1,6 +1,6 @@
 # Architecture and Tech Stack
 
-> Status: **Phase 1 is built** and tested locally, but not yet deployed. Phase 2 is still proposed.
+> Status: **Phase 1 and Phase 2 are deployed.** The visitor form needs the privacy settings before it is available.
 > Covers Phase 1 (tracking) and Phase 2 (leads and analytics).
 > Hosting: **Vercel Hobby** and **Neon free Postgres**, for **personal, non-commercial use only** (see section 8).
 
@@ -118,13 +118,16 @@ erDiagram
         text phone
         text email
         text consent_version
+        text consent_notice
         timestamptz consented_at
     }
 ```
 
 - Index `scans(link_id, scanned_at)` for dashboard queries.
 - `scan_id` is unique in `leads`: one lead per scan.
-- `form_mode` and `leads` will be added by a Phase 2 migration.
+- `form_mode` and `leads` are added by `migrations/0002_leads.sql`.
+- Each lead keeps the exact notice text its owner agreed to.
+- Leads older than `RETENTION_DAYS` are deleted on the next new lead or dashboard visit.
 - Deleting a link also deletes its scans and leads. Pausing keeps them.
 - A small `rate_limits` table counts recent login attempts and lead submissions, because function memory is not shared or permanent.
 
@@ -136,7 +139,8 @@ erDiagram
 | POST | `/r/:slug/lead` | Save a lead (Phase 2) | No |
 | POST | `/api/login` | Start a session | No |
 | POST | `/api/logout` | End the session | Yes |
-| GET | `/api/links` | List links with scan counts | Yes |
+| GET | `/api/settings` | Whether the lead form is available | Yes |
+| GET | `/api/links` | List links with scan and lead counts | Yes |
 | POST | `/api/links` | Create a link | Yes |
 | PATCH | `/api/links/:id` | Edit or pause a link | Yes |
 | DELETE | `/api/links/:id` | Delete a link and its data | Yes |
@@ -183,7 +187,7 @@ Vercel detects the Hono app in `src/app.js` and serves `public/` itself, so no `
 
 - `DATABASE_URL`, the admin password and the signing key are Vercel environment variables. Local copies stay in a file that Git ignores.
 - The session cookie is `HttpOnly`, `Secure` and `SameSite=Strict`.
-- Login attempts are rate limited. Lead submissions will be too (Phase 2).
+- Login attempts and lead submissions are rate limited.
 - Destinations must be `http` or `https` URLs.
 - Database queries use bound parameters.
 - Visitor data is escaped before it is shown in the dashboard.
@@ -192,7 +196,8 @@ Vercel detects the Hono app in `src/app.js` and serves `public/` itself, so no `
 - Full IP addresses are not saved in the database. `visitor_hash` is a keyed hash of IP address, browser details and link ID. It may still count as personal data.
 - Unique visitor counts are estimates: shared networks and changing IP addresses affect them.
 - The lead form shows a privacy notice and an unticked consent checkbox.
-- A retention period for scans and leads still needs to be decided.
+- The lead form is unavailable until `PRIVACY_CONTACT` and `RETENTION_DAYS` are set.
+- Scan records are kept until their link is deleted.
 - Automated visits, such as link previews, can inflate counts. Obvious bots should be filtered out.
 
 ## 8. Free plan rules and limits

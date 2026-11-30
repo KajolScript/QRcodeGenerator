@@ -21,6 +21,29 @@ export function parseId(value) {
     return /^[1-9]\d{0,14}$/.test(value) ? Number(value) : null;
 }
 
+export const FORM_MODES = ['off', 'optional', 'required'];
+
+// Control characters are removed and runs of spaces collapsed.
+const text = (value) =>
+    typeof value === 'string' ? value.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').replace(/\s+/g, ' ').trim() : '';
+
+export function parseLead(form) {
+    const name = text(form.name);
+    const phone = text(form.phone);
+    const email = text(form.email);
+    if (!name || name.length > 100) return { error: 'Enter your name (up to 100 characters).' };
+    if (!phone && !email) return { error: 'Enter a phone number or an email address.' };
+    const digits = phone.replace(/\D/g, '').length;
+    if (phone && (!/^\+?[\d ().-]{7,20}$/.test(phone) || digits < 7 || digits > 15)) {
+        return { error: 'Enter a valid phone number.' };
+    }
+    if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+        return { error: 'Enter a valid email address.' };
+    }
+    if (form.consent !== 'yes') return { error: 'Tick the consent box to send your details.' };
+    return { lead: { name, phone: phone || null, email: email || null } };
+}
+
 export function parseTimeZone(value) {
     try {
         return new Intl.DateTimeFormat('en-US', { timeZone: value || 'UTC' }).resolvedOptions().timeZone;

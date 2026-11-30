@@ -4,6 +4,10 @@ const shortUrl = (link) => `${window.location.origin}/r/${link.slug}`;
 let editingId = null;
 let openId = null;
 let chart = null;
+let hourChart = null;
+let settings = { lead_form_available: false, retention_days: null };
+
+const FORM_LABELS = { off: 'Off', optional: 'Optional', required: 'Required' };
 
 // Calls the API. Sends the user to the login page if the session has ended.
 async function api(path, { method = 'GET', body } = {}) {
@@ -64,6 +68,8 @@ async function loadLinks() {
         cell(row, link.title);
         cell(row, link.destination_url, 'url').title = link.destination_url;
         cell(row, String(link.scan_count));
+        cell(row, String(link.lead_count));
+        cell(row, FORM_LABELS[link.form_mode]);
         const badge = document.createElement('span');
         badge.className = link.is_active ? 'badge' : 'badge paused';
         badge.textContent = link.is_active ? 'Active' : 'Paused';
@@ -86,7 +92,7 @@ async function loadLinks() {
 
 async function deleteLink(link) {
     const sure = window.confirm(
-        `Delete "${link.title}" and all its scan data? Printed codes will stop working. This cannot be undone.`,
+        `Delete "${link.title}" with all its scans and leads? Printed codes will stop working. This cannot be undone.`,
     );
     if (!sure) return;
     await api(`/api/links/${link.id}`, { method: 'DELETE' });
@@ -99,6 +105,7 @@ function startEdit(link) {
     editingId = link.id;
     $('title').value = link.title;
     $('destination').value = link.destination_url;
+    $('form-mode').value = link.form_mode;
     $('form-title').textContent = 'Edit QR code (the printed code stays the same)';
     $('save').textContent = 'Save';
     $('cancel-edit').hidden = false;
@@ -130,7 +137,12 @@ async function showDetails(id) {
 
     $('total').textContent = stats.total;
     $('unique').textContent = stats.unique_visitors;
-    drawChart(stats.daily);
+    chart?.destroy();
+    chart = drawChart('chart', stats.daily.map((d) => d.day.slice(5)), stats.daily.map((d) => d.scans));
+    hourChart?.destroy();
+    hourChart = drawChart('hour-chart', stats.hourly.map((_, hour) => `${hour}:00`), stats.hourly);
+    showBreakdowns(stats.breakdowns);
+    await showLeads(id);
 
     $('scans').replaceChildren();
     $('no-scans').hidden = stats.recent.length > 0;
@@ -146,14 +158,65 @@ async function showDetails(id) {
     $('details').scrollIntoView({ behavior: 'smooth' });
 }
 
-function drawChart(daily) {
-    chart?.destroy();
-    if (!window.Chart) return;
-    chart = new Chart($('chart'), {
+function showBreakdowns(breakdowns) {
+    const titles = { device: 'Device', os: 'System', browser: 'Browser', country: 'Country', city: 'City' };
+    $('breakdowns').replaceChildren(...Object.entries(titles).map(([key, title]) => {
+        const box = document.createElement('div');
+        const heading = document.createElement('h3');
+        heading.textContent = title;
+        const list = document.createElement('ul');
+        for (const { label, scans } of breakdowns[key]) {
+            const item = document.createElement('li');
+            const name = document.createElement('span');
+            name.textContent = label;
+            const count = document.createElement('strong');
+            count.textContent = scans;
+            item.append(name, count);
+            list.append(item);
+        }
+        if (!breakdowns[key].length) list.textContent = 'No data yet';
+        box.append(heading, list);
+        return box;
+    }));
+}
+
+async function showLeads(id) {
+    const { total, leads } = await api(`/api/links/${id}/leads`);
+    $('leads').replaceChildren();
+    $('no-leads').hidden = total > 0;
+    $('leads-box').hidden = total === 0;
+    $('export-csv').hidden = total === 0;
+    $('export-csv').href = `/api/links/${id}/leads.csv`;
+    $('lead-note').hidden = total === 0;
+    $('lead-note').textContent = [
+        total > leads.length ? `Showing the latest ${leads.length} of ${total}. The CSV has all of them.` : '',
+        settings.retention_days ? `Leads are deleted after ${settings.retention_days} days.` : '',
+        'Exported files are not deleted automatically.',
+    ].filter(Boolean).join(' ');
+
+    for (const lead of leads) {
+        const row = $('leads').insertRow();
+        cell(row, new Date(lead.consented_at).toLocaleString());
+        cell(row, lead.name);
+        cell(row, lead.phone || '-');
+        cell(row, lead.email || '-');
+        cell(row, [lead.city, lead.country].filter(Boolean).join(', ') || 'Unknown');
+        cell(row, button('Delete', async () => {
+            if (!window.confirm(`Delete the details for "${lead.name}"? This cannot be undone.`)) return;
+            await api(`/api/leads/${lead.id}`, { method: 'DELETE' });
+            await loadLinks();
+            await showLeads(id);
+        }));
+    }
+}
+
+function drawChart(canvasId, labels, values) {
+    if (!window.Chart) return null;
+    return new Chart($(canvasId), {
         type: 'bar',
         data: {
-            labels: daily.map((d) => d.day.slice(5)),
-            datasets: [{ label: 'Scans', data: daily.map((d) => d.scans), backgroundColor: '#FFC75F' }],
+            labels,
+            datasets: [{ label: 'Scans', data: values, backgroundColor: '#FFC75F' }],
         },
         options: {
             maintainAspectRatio: false,
@@ -175,6 +238,8 @@ $('link-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     showMessage('');
     const body = { title: $('title').value, destination_url: $('destination').value };
+    // Left out when unavailable, so editing other fields still works.
+    if (settings.lead_form_available || $('form-mode').value === 'off') body.form_mode = $('form-mode').value;
     const id = editingId;
     $('save').disabled = true;
     try {
@@ -223,4 +288,13 @@ $('logout').addEventListener('click', async () => {
 });
 
 $('local-warning').hidden = !['localhost', '127.0.0.1'].includes(window.location.hostname);
-loadLinks().catch((error) => showMessage(error.message));
+async function start() {
+    settings = await api('/api/settings');
+    $('form-unavailable').hidden = settings.lead_form_available;
+    for (const option of $('form-mode').options) {
+        option.disabled = option.value !== 'off' && !settings.lead_form_available;
+    }
+    await loadLinks();
+}
+
+start().catch((error) => showMessage(error.message));

@@ -24,7 +24,12 @@ body.app { display: block; height: auto; min-height: 100vh; padding: 24px 16px; 
 .app td.url { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .app .actions button { padding: 6px 10px; font-size: 13px; }
-.badge { font-size: 12px; padding: 2px 8px; border-radius: 20px; background: #1f6f4a; }
+.app select { padding: 11px 12px; border-radius: 8px; border: 1px solid var(--text-color); background: #fff; color: #111; font-size: 15px; }
+.hint { font-size: 13px; opacity: 0.85; margin: 8px 0; }
+.breakdowns { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-bottom: 20px; }
+.breakdowns h3 { font-size: 14px; margin-bottom: 4px; }
+.breakdowns li { display: flex; justify-content: space-between; gap: 8px; list-style: none; font-size: 14px; padding: 3px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.15); }
+.badge {font-size: 12px; padding: 2px 8px; border-radius: 20px; background: #1f6f4a; }
 .badge.paused { background: #7a4b12; }
 .stats { display: flex; gap: 32px; margin-bottom: 16px; }
 .stats strong { display: block; font-size: 28px; }

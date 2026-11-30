@@ -33,9 +33,20 @@
                     <label for="destination">Destination web address</label>
                     <input type="url" id="destination" maxlength="2048" placeholder="https://example.com" required>
                 </div>
+                <div>
+                    <label for="form-mode">Visitor details form</label>
+                    <select id="form-mode">
+                        <option value="off">Off</option>
+                        <option value="optional">Optional (can skip)</option>
+                        <option value="required">Required</option>
+                    </select>
+                </div>
                 <button type="submit" id="save">Create</button>
                 <button type="button" class="secondary" id="cancel-edit" hidden>Cancel</button>
             </div>
+            <p class="hint" id="form-unavailable" hidden>
+                To use the visitor form, set PRIVACY_CONTACT and RETENTION_DAYS in the app settings.
+            </p>
             <p class="message" id="message" role="status"></p>
         </form>
 
@@ -44,7 +55,7 @@
             <p id="empty" hidden>No codes yet. Create your first one above.</p>
             <div class="table-scroll" id="table-box" hidden>
                 <table>
-                    <thead><tr><th>Name</th><th>Destination</th><th>Scans</th><th>Status</th><th>Actions</th></tr></thead>
+                    <thead><tr><th>Name</th><th>Destination</th><th>Scans</th><th>Leads</th><th>Form</th><th>Status</th><th>Actions</th></tr></thead>
                     <tbody id="links"></tbody>
                 </table>
             </div>
@@ -68,6 +79,25 @@
             </div>
             <h2>Last 30 days</h2>
             <div class="chart-box"><canvas id="chart" aria-label="Scans per day for the last 30 days" role="img"></canvas></div>
+            <h2>Scans by hour of day (all time)</h2>
+            <div class="chart-box"><canvas id="hour-chart" aria-label="Scans by hour of day" role="img"></canvas></div>
+
+            <h2>Breakdown (top 10 each)</h2>
+            <div class="breakdowns" id="breakdowns"></div>
+
+            <div class="top">
+                <h2>Visitor leads</h2>
+                <a id="export-csv" class="export" download>Export CSV</a>
+            </div>
+            <p id="no-leads" hidden>No leads yet.</p>
+            <p class="hint" id="lead-note" hidden></p>
+            <div class="table-scroll" id="leads-box" hidden>
+                <table>
+                    <thead><tr><th>Time</th><th>Name</th><th>Phone</th><th>Email</th><th>Location (approx.)</th><th>Actions</th></tr></thead>
+                    <tbody id="leads"></tbody>
+                </table>
+            </div>
+
             <h2>Recent scans (up to 100)</h2>
             <p id="no-scans" hidden>No scans yet.</p>
             <div class="table-scroll" id="scans-box" hidden>
