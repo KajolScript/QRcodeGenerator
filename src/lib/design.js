@@ -2,6 +2,10 @@
 const DOTS = ['square', 'rounded', 'extra-rounded', 'dots', 'classy', 'classy-rounded'];
 const CORNERS = ['square', 'extra-rounded', 'dot'];
 const CORNER_DOTS = ['square', 'dot'];
+const PLACEMENTS = ['center', 'corner', 'above', 'below'];
+const LOGO_SHAPES = ['none', 'square', 'rounded', 'circle'];
+const CODE_SHAPES = ['square', 'circle'];
+const FRAMES = ['none', 'square', 'rounded', 'banner'];
 const COLOR = /^#[0-9a-f]{6}$/i;
 const MAX_LOGO_BYTES = 120 * 1024;
 
@@ -34,7 +38,21 @@ const readable = (dark, light) =>
 // Returns { design } or { error }.
 export function parseDesign(value) {
     if (!value || typeof value !== 'object') return { error: 'Send a design.' };
-    const { color, eyeColor, background, dots, corners, cornerDots, logo = null, logoSize = 0.3 } = value;
+    // Designs saved before placement existed have a centred logo on a rounded patch.
+    const {
+        color, eyeColor, background, dots, corners, cornerDots, logo = null, logoSize = 0.3,
+        logoPlacement = 'center', logoShape = 'rounded', logoColor = null, codeShape = 'square', frame = 'none',
+    } = value;
+    if (!CODE_SHAPES.includes(codeShape) || !FRAMES.includes(frame)) {
+        return { error: 'Choose a code shape and frame from the list.' };
+    }
+    if (!PLACEMENTS.includes(logoPlacement) || !LOGO_SHAPES.includes(logoShape)) {
+        return { error: 'Choose a logo position and shape from the list.' };
+    }
+    // The colour behind the logo. Null means the same colour as the code's background.
+    if (logoColor !== null && !(typeof logoColor === 'string' && COLOR.test(logoColor))) {
+        return { error: 'Choose a valid logo background colour.' };
+    }
     if (![color, eyeColor, background].every((c) => typeof c === 'string' && COLOR.test(c))) {
         return { error: 'Choose valid colours.' };
     }
@@ -50,7 +68,12 @@ export function parseDesign(value) {
     if (typeof logoSize !== 'number' || !(logoSize >= 0.15 && logoSize <= 0.4)) {
         return { error: 'Choose a logo size from the slider.' };
     }
-    return { design: { color, eyeColor, background, dots, corners, cornerDots, logo, logoSize } };
+    return {
+        design: {
+            color, eyeColor, background, dots, corners, cornerDots, logo, logoSize, logoPlacement, logoShape,
+            logoColor, codeShape, frame,
+        },
+    };
 }
 
 export function readDesign(text) {

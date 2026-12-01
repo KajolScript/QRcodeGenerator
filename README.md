@@ -69,10 +69,24 @@ only way to sign in. Without them, the app's own Google and email sign-in are us
 Each tracked code can have its own colours, dot and corner styles and a centre logo, set
 on the dashboard and downloaded as PNG or SVG. It uses `qr-code-styling` 1.9.2, loaded
 with an integrity check. Logos are shrunk in the browser; the server accepts only small
-PNG, JPEG or WebP images and colours with enough contrast to scan. A design changes only
+PNG, JPEG or WebP images and colours with enough contrast to scan. A logo can sit in the
+centre or outside the code: above, below, or below on the right. Its background can match
+the code, use its own colour (rounded, circle or square) or be see-through. Removing a
+logo's background also drops a matching centre patch, so the change shows. A logo
+inside a corner was tried and often stopped codes from scanning. Background removal runs in
+the browser and suits plain backgrounds. Each preview is checked with jsQR 1.4.0. A design changes only
 how the image looks, so codes already printed keep working. Test each design with a phone.
 
-Run `npm run migrate` before deploying (`migrations/0005_design.sql`).
+The code can be square or circle, with an optional frame (square, rounded, or with a
+"Scan me" banner) drawn outside it.
+
+Every saved design that differs from the previous one is kept as a numbered version
+(latest 50 per code) with preview, PNG and SVG download, edit and restore. Versions store
+the design settings, not image files: pictures are redrawn from them, so a future change to
+the drawing code could change how old versions look. Keep the files you send to print.
+
+Run `npm run migrate` before deploying (`migrations/0005_design.sql` and
+`0006_design_revisions.sql`).
 
 ## Visitor lead form
 

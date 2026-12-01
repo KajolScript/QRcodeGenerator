@@ -10,6 +10,7 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
 const GOOD = {
     color: '#312e81', eyeColor: '#4338ca', background: '#ffffff',
     dots: 'rounded', corners: 'extra-rounded', cornerDots: 'dot', logo: PNG, logoSize: 0.3,
+    logoPlacement: 'center', logoShape: 'rounded', logoColor: null, codeShape: 'square', frame: 'none',
 };
 
 let db;
@@ -85,4 +86,82 @@ test('the link list does not carry designs', async () => {
     await save(GOOD);
     const { links } = await (await send('/api/links', 'GET')).json();
     assert.ok(!('design' in links[0]));
+});
+
+test('logo positions and shapes are limited to known values', async () => {
+    for (const change of [{ logoPlacement: 'below', logoShape: 'circle' }, { logoPlacement: 'corner', logoShape: 'none' }]) {
+        assert.equal((await save({ ...GOOD, ...change })).status, 200);
+    }
+    for (const change of [{ logoPlacement: 'left' }, { logoShape: 'star' }]) {
+        assert.equal((await save({ ...GOOD, ...change })).status, 400);
+    }
+});
+
+test('a logo can have its own background colour', async () => {
+    assert.equal((await save({ ...GOOD, logoColor: '#fde68a' })).status, 200);
+    assert.equal((await stored()).logoColor, '#fde68a');
+    for (const logoColor of ['yellow', '#fff', '', 5, 'url(#x)']) {
+        assert.equal((await save({ ...GOOD, logoColor })).status, 400);
+    }
+});
+
+test('designs saved without a position get a centred logo', async () => {
+    const { logoPlacement, logoShape, ...older } = GOOD;
+    await save(older);
+    assert.deepEqual(await stored(), GOOD);
+});
+
+const history = async (query = '', user) =>
+    send(`/api/links/${link.id}/revisions${query}`, 'GET', undefined, user);
+
+test('shapes and frames are limited to known values', async () => {
+    assert.equal((await save({ ...GOOD, codeShape: 'circle', frame: 'banner' })).status, 200);
+    for (const change of [{ codeShape: 'heart' }, { frame: 'star' }]) {
+        assert.equal((await save({ ...GOOD, ...change })).status, 400);
+    }
+});
+
+test('every changed design is kept, newest first', async () => {
+    assert.equal((await (await save(GOOD)).json()).revision, 1);
+    assert.equal((await (await save(GOOD)).json()).revision, 1, 'saving the same design adds nothing');
+    assert.equal((await (await save({ ...GOOD, dots: 'dots' })).json()).revision, 2);
+    assert.equal((await (await save(GOOD)).json()).revision, 3, 'going back is a new version');
+    await save({ ...GOOD, color: 'red' });
+
+    const result = await (await history()).json();
+    assert.equal(result.total, 3);
+    assert.deepEqual(result.revisions.map((r) => r.revision), [3, 2, 1]);
+    assert.equal(result.revisions[1].design.dots, 'dots');
+    assert.deepEqual(result.revisions[2].design, GOOD);
+});
+
+test('versions come a few at a time and only the latest 50 are kept', async () => {
+    for (let i = 0; i < 53; i++) await save({ ...GOOD, logoSize: i % 2 ? 0.2 : 0.3 });
+    const first = await (await history()).json();
+    assert.equal(first.total, 50);
+    assert.equal(first.revisions.length, 6);
+    assert.equal(first.revisions[0].revision, 53);
+    assert.ok(first.more);
+    const next = await (await history(`?before=${first.revisions.at(-1).revision}`)).json();
+    assert.equal(next.revisions[0].revision, 47);
+    const last = await (await history('?before=8')).json();
+    assert.deepEqual(last.revisions.map((r) => r.revision), [7, 6, 5, 4]);
+    assert.ok(!last.more);
+});
+
+test('versions are private and go when the code is deleted', async () => {
+    await save(GOOD);
+    assert.equal((await history('', bob)).status, 404);
+    assert.equal((await app.request(`/api/links/${link.id}/revisions`)).status, 401);
+    await send(`/api/links/${link.id}`, 'DELETE');
+    assert.equal((await db.query('SELECT * FROM design_revisions')).length, 0);
+});
+
+test('a design saved before versions existed becomes version 1', async () => {
+    await db.query('UPDATE links SET design = $2 WHERE id = $1', [link.id, JSON.stringify(GOOD)]);
+    await migrate(db);
+    await migrate(db);
+    const result = await (await history()).json();
+    assert.equal(result.total, 1);
+    assert.deepEqual(result.revisions[0].design, GOOD);
 });

@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { bodyLimit } from 'hono/body-limit';
 import { parseDesign, readDesign } from '../lib/design.js';
+import { listRevisions, saveRevision } from '../lib/revisions.js';
 import { deleteExpiredLeads, ownerPrivacy, privacyConfig } from '../lib/privacy.js';
 import { hit } from '../lib/rate-limit.js';
 import { FORM_MODES, parseDestination, parseId, parseTimeZone, parseTitle } from '../lib/validate.js';
@@ -161,7 +162,19 @@ export function registerLinks(app, { db, env }) {
                 [id, c.get('user').id, saved],
             )
             : [];
-        return rows.length ? c.json({ ok: true }) : c.json({ error: 'Link not found' }, 404);
+        if (!rows.length) return c.json({ error: 'Link not found' }, 404);
+        // Every saved design is kept, so earlier ones can be downloaded or restored.
+        const revision = saved ? await saveRevision(db, id, saved) : null;
+        return c.json({ ok: true, revision });
+    });
+
+    app.get('/api/links/:id/revisions', async (c) => {
+        const id = parseId(c.req.param('id'));
+        const [link] = id
+            ? await db.query('SELECT id FROM links WHERE id = $1 AND user_id = $2', [id, c.get('user').id])
+            : [];
+        if (!link) return c.json({ error: 'Link not found' }, 404);
+        return c.json(await listRevisions(db, id, parseId(c.req.query('before') ?? '')));
     });
 
     app.delete('/api/links/:id', async (c) => {

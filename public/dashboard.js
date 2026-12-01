@@ -132,6 +132,7 @@ async function showDetails(id) {
     $('short-url').textContent = url;
     $('short-url').href = url;
     window.qrDesigner.show(stats.link, url);
+    window.qrRevisions.show(id).catch((error) => showMessage(error.message));
 
     $('total').textContent = stats.total;
     $('unique').textContent = stats.unique_visitors;
