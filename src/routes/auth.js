@@ -65,9 +65,6 @@ export function registerAuth(app, { db, env, fetcher, clerk = createClerk(env) }
     // Finds or creates the local account for a Clerk user with a verified email.
     async function resolveClerkUser(clerkId, profile) {
         const columns = 'id, email, email_verified, is_disabled, clerk_id';
-        const [known] = await db.query(`SELECT ${columns} FROM users WHERE clerk_id = $1`, [clerkId]);
-        if (known) return known.is_disabled ? { error: 'This account is disabled.' } : { user: known };
-
         const [existing] = await db.query(`SELECT ${columns} FROM users WHERE email = $1`, [profile.email]);
         if (existing) {
             if (existing.is_disabled) return { error: 'This account is disabled.' };
@@ -101,10 +98,17 @@ export function registerAuth(app, { db, env, fetcher, clerk = createClerk(env) }
             return null;
         });
         if (!clerkId) return c.json({ error: 'Your sign-in could not be confirmed. Please try again.' }, 401);
-        const profile = await clerk.profile(clerkId);
-        if (!profile) return c.json({ error: 'Verify your email address first.' }, 403);
-
-        const { user, error } = await resolveClerkUser(clerkId, profile);
+        // A returning user was checked when first linked, so Clerk is not asked again.
+        const [known] = await db.query('SELECT id, email, is_disabled FROM users WHERE clerk_id = $1', [clerkId]);
+        let result;
+        if (known) {
+            result = known.is_disabled ? { error: 'This account is disabled.' } : { user: known };
+        } else {
+            const profile = await clerk.profile(clerkId);
+            if (!profile) return c.json({ error: 'Verify your email address first.' }, 403);
+            result = await resolveClerkUser(clerkId, profile);
+        }
+        const { user, error } = result;
         if (error) return c.json({ error }, 403);
         await claimUnownedLinks(Number(user.id), user.email);
         await startSession(c, db, user.id);

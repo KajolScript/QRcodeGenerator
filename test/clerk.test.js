@@ -92,6 +92,14 @@ test('the admin receives old links, and another Clerk user cannot take over an e
     assert.equal((await signIn('good-other')).status, 403);
 });
 
+test('a returning user signs in without another call to Clerk for their profile', async () => {
+    await signIn('good-a');
+    delete profiles.a;
+    const response = await signIn('good-a');
+    assert.equal(response.status, 200);
+    assert.ok(cookieOf(response));
+});
+
 test('disabled accounts cannot sign in', async () => {
     await signIn('good-a');
     await db.query('UPDATE users SET is_disabled = TRUE');

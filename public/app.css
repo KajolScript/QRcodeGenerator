@@ -67,6 +67,10 @@ body.app { display: block; min-height: 100vh; padding: 28px 16px; }
 .register .intro p { margin-top: 8px; font-size: 14px; color: var(--muted); }
 .register-link { margin-bottom: 10px; }
 
+.loading { padding: 18px; text-align: center; color: var(--muted); }
+.loading::before { content: ''; display: block; width: 28px; height: 28px; margin: 0 auto 12px; border: 3px solid var(--accent-soft); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
 /* Clerk draws its own card, so the surrounding panel steps aside. */
 .app .panel.clerk-panel { background: none; border: 0; box-shadow: none; padding: 0; }
 .clerk-panel #clerk { display: flex; justify-content: center; max-width: 100%; }

@@ -238,10 +238,10 @@ $('logout').addEventListener('click', async () => {
 $('local-warning').hidden = !['localhost', '127.0.0.1'].includes(window.location.hostname);
 
 async function start() {
-    const account = await api('/api/settings');
+    // Both are requested together, so the page fills sooner.
+    const [account] = await Promise.all([api('/api/settings'), loadLinks()]);
     $('who').textContent = account.name;
     $('admin-link').hidden = !account.is_admin;
-    await loadLinks();
 }
 
 start().catch((error) => showMessage(error.message));

@@ -14,11 +14,12 @@
             <p>Make your own tracked QR codes and see your own scan details.</p>
         </div>
         <div class="panel">
-            <h1 id="heading">Create an account</h1>
+            <h1 id="heading" hidden>Create an account</h1>
+            <p id="loading" class="loading" role="status">Loading sign-in…</p>
             <div id="clerk" hidden></div>
             <p id="google" hidden><a class="google-button" href="/api/auth/google">Continue with Google</a></p>
 
-            <form id="auth-form">
+            <form id="auth-form" hidden>
                 <p id="name-row" class="field">
                     <label for="name">Your name</label>
                     <input type="text" id="name" autocomplete="name" maxlength="100">
@@ -35,7 +36,7 @@
                 <p class="message" id="message" role="alert"></p>
             </form>
 
-            <p class="switches" id="switches">
+            <p class="switches" id="switches" hidden>
                 <a href="login.html">Already have an account? Sign in</a>
                 <a href="#signup" id="to-signup" hidden>Create an account</a>
                 <a href="#forgot" id="to-forgot" hidden>Forgot password?</a>

@@ -68,6 +68,43 @@ function loadScript(src, attributes = {}) {
     });
 }
 
+// Fixed versions skip a redirect on every visit and let the browser keep the files.
+// Change them on purpose, and test sign-in afterwards.
+const CLERK_UI = '@clerk/ui@1.46.0/dist/ui.browser.js';
+const CLERK_JS = '@clerk/clerk-js@6.48.1/dist/clerk.browser.js';
+const CACHE = 'clerk-options';
+const CLERK_HOST = /^([a-z0-9-]+\.clerk\.accounts\.dev|clerk\.[a-z0-9.-]+\.[a-z]{2,})$/;
+
+// The public Clerk settings are remembered, so a repeat visit does not wait for the server.
+function cachedClerk() {
+    try {
+        const saved = JSON.parse(window.localStorage.getItem(CACHE));
+        return saved && CLERK_HOST.test(saved.host) ? saved : null;
+    } catch {
+        return null;
+    }
+}
+
+function rememberClerk(clerk) {
+    try {
+        if (clerk) window.localStorage.setItem(CACHE, JSON.stringify(clerk));
+        else window.localStorage.removeItem(CACHE);
+    } catch {
+        // Storage can be blocked. The page still works without it.
+    }
+}
+
+function hideLoadingWhenReady() {
+    const ready = () => {
+        if (!$('clerk').querySelector('input, button')) return false;
+        $('loading').hidden = true;
+        return true;
+    };
+    if (ready()) return;
+    const observer = new MutationObserver(() => ready() && observer.disconnect());
+    observer.observe($('clerk'), { childList: true, subtree: true });
+}
+
 // Clerk shows the sign-in boxes. This app then starts its own session.
 async function startClerk({ publishableKey, host }, signOut) {
     usingClerk = true;
@@ -77,9 +114,11 @@ async function startClerk({ publishableKey, host }, signOut) {
     $('clerk').hidden = false;
     $('clerk').closest('.panel').classList.add('clerk-panel');
 
-    await loadScript(`https://${host}/npm/@clerk/ui@1/dist/ui.browser.js`);
-    await loadScript(`https://${host}/npm/@clerk/clerk-js@6/dist/clerk.browser.js`,
-        { 'data-clerk-publishable-key': publishableKey });
+    // Both download at the same time and still run in this order.
+    await Promise.all([
+        loadScript(`https://${host}/npm/${CLERK_UI}`),
+        loadScript(`https://${host}/npm/${CLERK_JS}`, { 'data-clerk-publishable-key': publishableKey }),
+    ]);
     await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor }, telemetry: false });
 
     if (signOut) {
@@ -92,6 +131,8 @@ async function startClerk({ publishableKey, host }, signOut) {
     const exchange = async () => {
         if (exchanging || !window.Clerk.session) return;
         exchanging = true;
+        $('loading').textContent = 'Signing you in…';
+        $('loading').hidden = false;
         const response = await fetch('/api/auth/clerk', {
             method: 'POST',
             headers: {
@@ -105,6 +146,7 @@ async function startClerk({ publishableKey, host }, signOut) {
             return;
         }
         const data = await response.json().catch(() => ({}));
+        $('loading').hidden = true;
         $('clerk').replaceChildren(signOutLink());
         $('heading').hidden = false;
         $('message').textContent = data.error || 'Could not sign in';
@@ -129,6 +171,7 @@ async function startClerk({ publishableKey, host }, signOut) {
     };
     if (isRegisterPage()) window.Clerk.mountSignUp($('clerk'), urls);
     else window.Clerk.mountSignIn($('clerk'), urls);
+    hideLoadingWhenReady();
     window.Clerk.addListener(() => exchange());
 }
 
@@ -139,13 +182,44 @@ function signOutLink() {
     return link;
 }
 
+// Someone who still has a session here does not need to wait for Clerk at all.
+async function skipIfSignedIn() {
+    const response = await fetch('/api/settings').catch(() => null);
+    if (response?.ok) window.location.replace('dashboard.html');
+}
+
 async function start() {
     const query = new URLSearchParams(window.location.search);
-    const options = await (await fetch('/api/auth/options')).json();
-    if (options.clerk) {
-        await startClerk(options.clerk, query.has('signout'));
+    const signOut = query.has('signout');
+    if (!signOut && !query.has('error')) skipIfSignedIn();
+
+    const fresh = fetch('/api/auth/options').then((response) => response.json());
+    const saved = cachedClerk();
+    if (saved) {
+        // Use the remembered settings now, and check them in the background.
+        fresh.then((options) => {
+            rememberClerk(options.clerk);
+            if (options.clerk?.publishableKey !== saved.publishableKey) window.location.reload();
+        }).catch(() => {});
+        try {
+            await startClerk(saved, signOut);
+        } catch (error) {
+            rememberClerk(null);
+            throw error;
+        }
         return;
     }
+
+    const options = await fresh;
+    rememberClerk(options.clerk);
+    if (options.clerk) {
+        await startClerk(options.clerk, signOut);
+        return;
+    }
+    $('loading').hidden = true;
+    $('heading').hidden = false;
+    $('auth-form').hidden = false;
+    $('switches').hidden = false;
     setMode(isRegisterPage() ? 'signup' : window.location.hash.slice(1));
     // Without Clerk, say so plainly if sign-up cannot work.
     if (isRegisterPage() && !(options.email && options.signup)) {
@@ -159,4 +233,7 @@ async function start() {
     $('to-forgot').hidden = !options.email;
 }
 
-start().catch(() => { $('message').textContent = 'Could not reach the server'; });
+start().catch(() => {
+    $('loading').textContent = 'Sign-in could not load. Check your connection and refresh the page.';
+    $('loading').hidden = false;
+});

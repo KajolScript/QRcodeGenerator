@@ -21,11 +21,14 @@ const COOKIE_OPTIONS = { httpOnly: true, secure: true, sameSite: 'Lax', path: '/
 
 export async function startSession(c, db, userId) {
     const token = newToken();
-    await db.query('DELETE FROM sessions WHERE expires_at < now()');
-    await db.query(
-        'INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, now() + make_interval(secs => $3::int))',
-        [hashToken(token), userId, LIFETIME_SECONDS],
-    );
+    // Neither depends on the other, so they run together.
+    await Promise.all([
+        db.query('DELETE FROM sessions WHERE expires_at < now()'),
+        db.query(
+            'INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, now() + make_interval(secs => $3::int))',
+            [hashToken(token), userId, LIFETIME_SECONDS],
+        ),
+    ]);
     setCookie(c, COOKIE, token, { ...COOKIE_OPTIONS, maxAge: LIFETIME_SECONDS });
 }
 
